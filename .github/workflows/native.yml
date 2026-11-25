@@ -1,0 +1,31 @@
+name: Native preview checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [legacy, preview, hybrid, personal]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Configure MSVC and validate candidate
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          python tools/generate_preview_assets.py --check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/check_public_candidate.py --allow-remote
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ('${{ matrix.mode }}' -eq 'personal') {
+            python tools/emu/tests/run-windows.py hybrid --personal
+          } else {
+            python tools/emu/tests/run-windows.py ${{ matrix.mode }}
+          }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/emu/tests/audiohw/run-windows.py
+          exit $LASTEXITCODE
