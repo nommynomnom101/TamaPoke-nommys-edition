@@ -1,5 +1,12 @@
 # TamaPoke nommys edition
 
+[**Open the Hybrid web installer**](https://nommynomnom101.github.io/TamaPoke-nommys-edition/)
+
+**Flashing is disabled.** The page verifies downloads and lists the build commit.
+First-install test images replace the partition table and OTA boot selection.
+Never use them on an existing game. No physical installation or save-preserving
+update has passed acceptance. [Safety review and board checklist](docs/WEB-INSTALLER.md)
+
 ## About
 
 Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles, take it exploring, and build a Collection that survives a reboot. This free, unofficial modification builds on Quique Tortosa’s TamaPoke, Dylan Dao’s expanded gameplay fork, and selected features from Squithy’s TamaPokeLAN. [Credits](CREDITS.md)
