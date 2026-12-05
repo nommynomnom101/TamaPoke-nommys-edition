@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "esp-web-tools": "10.5.2",
+    "esptool-js": "0.7.1",
+    "lit": "3.3.3"
+  }
+}

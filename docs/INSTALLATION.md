@@ -2,26 +2,19 @@
 
 The source targets the Waveshare ESP32-S3-Touch-AMOLED-1.75 with a 466×466 display, 16 MB flash and 8 MB OPI PSRAM. Use a USB data cable and a FAT32 microSD card. A writable, verified card is required for Hybrid storage. Sprite files are optional. The `-C` and other board variants are outside this validation. [Waveshare board documentation](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75)
 
-## Build and prepare a first-install test
+## Install from the browser
 
-1. Extract the source ZIP and compile Hybrid using [BUILDING.md](BUILDING.md). Keep the bootloader, partition table, initialization image and application from the same build. Outputs are under `build/hybrid-rc-final-esp32/`.
-2. For authorized first-install testing, use a spare board and a blank disposable FAT32 card. Compare the board marking and flash configuration with the build profile. Keep a separate copy of any factory image you may need for rollback.
-3. Connect the board using a USB data cable. Use the exact board's documented download-mode and serial-port procedure. Use the candidate build's `flash_args` to verify the paired image names and offsets before writing. The Waveshare guide's example image describes its own demo. [Waveshare flashing guide](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Firmware-Flashing) · [Espressif partition documentation](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/partition-tables.html)
-4. First-boot acceptance on the spare board covers display, touch, RTC, starter selection and checkpoint creation. Exercise Explore, capture, deposit/withdraw and a cold reboot with no `/mons` folder. Then repeat rendering with compatible optional assets. See [ASSETS.md](ASSETS.md).
+**Either option can destroy Pokémon and progress.** Physical installation and save preservation are unverified. Read the backup section before connecting any device with a game.
 
-This candidate ships source. The first-install sequence is for hardware acceptance and remains unverified on a board. An approved installer and binary release require that acceptance.
+1. On a computer, open the [installer](https://nommynomnom101.github.io/TamaPoke-nommys-edition/) directly in Chrome or Edge. Use a spare FAT32 card for a new game. Verify that a test file survives ejection and reinsertion. Never format an existing game card.
+2. Connect with a USB-C data cable. Click **Install TamaPoke nommys edition** and choose the port that appeared when you plugged in the board. Connecting may reset it. Check the printed model yourself. Web Serial cannot confirm display, wiring, PSRAM or board revision.
+3. Acknowledge the model and risk. **Install without full erase** replaces the bootloader, partition table, OTA boot selection and application. Factory firmware may be replaced. Leaving the erase box unchecked cannot guarantee retention of saves.
+4. Only if you intend to wipe all internal flash, check **Erase all internal flash**, click **Review erase**, type **ERASE** and click **Erase and install**. The wipe is permanent. Neither choice formats the removable card, but the game may lose its association with existing Collection files.
+5. Keep the tab and cable connected through readback verification. Power off, insert the writable FAT32 card and restart without holding BOOT. Tap RESET if necessary. Built-in visuals work without [optional sprites](ASSETS.md).
 
-For that spare-board test only, the Arduino CLI form below selects the compiled
-images and disables full-chip erase. Replace the example COM port with the
-download-mode port reported on the test computer. The uploader still writes the
-bootloader, partition and application images for a first install.
+If the port is missing, try a different data cable or direct USB port. Close serial monitors and other tabs. To enter download mode, hold BOOT, tap RESET and release BOOT, or hold BOOT through a power cycle. Select the port again. See the [Waveshare guide](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Firmware-Flashing) for download mode only. Avoid its demo and erase steps.
 
-```powershell
-arduino-cli upload --port COM7 --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB,EraseFlash=none --input-dir build/hybrid-rc-final-esp32 .
-```
-
-Use the output from the Hybrid build script so the application includes the
-save-authority flags and partition-write guards. [Arduino CLI upload reference](https://arduino.github.io/arduino-cli/latest/commands/arduino-cli_upload/)
+After a write or verification failure, flash may be incomplete. Record the error and preserve the device and card. Never erase to troubleshoot a connection. [Test coverage and limitations](WEB-INSTALLER.md) · [Local Hybrid compilation](BUILDING.md)
 
 ## Existing games and recovery
 

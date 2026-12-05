@@ -5,7 +5,7 @@ import re
 import shutil
 import struct
 import subprocess
-import tarfile
+import base64
 from pathlib import Path
 
 BUILD = Path("build/hybrid-rc-final-esp32")
@@ -103,53 +103,37 @@ def verify():
     return parts, flags
 
 
-def vendor(parts):
-    # Official standalone bundle. Refuse any change until the erase paths are re-audited.
-    archive = Path("build/tools.tgz")
-    check(sha(archive.read_bytes()) == "35681b4f1910a95f51a592ad9701f059ff60d2902ad94df9e1ad7ee59ab6b7ca",
-          "Unexpected esp-web-tools@10.5.2 archive")
-    out = SITE / "esp"
-    out.mkdir()
-    with tarfile.open(archive) as tar:
-        for entry in tar:
-            if entry.name == "package/LICENSE" or re.fullmatch(r"package/dist/web/[\w-]+\.js", entry.name):
-                (out / Path(entry.name).name).write_bytes(tar.extractfile(entry).read())
-    dialog, = out.glob("install-dialog-*.js")
-    js = dialog.read_text("utf-8")
-
-    def patch(before, after, count=1):
-        nonlocal js
-        check(js.count(before) == count, "ESP Web Tools integration drift: " + before)
-        js = js.replace(before, after)
-
-    patch('this._manifest.new_install_prompt_erase?this._state="ASK_ERASE":this._startInstall(!0)',
-          'this._startInstall(!1)', 2)
-    patch('if(0===this._manifest.new_install_improv_wait_time)',
-          'if(true)')  # Never enter the Improv update/reset dashboard.
-    patch('_startInstall(t){', '_startInstall(t){if(t!==false)throw Error("Erase blocked");')
-    patch('async eraseFlash(){', 'async eraseFlash(){throw Error("Erase blocked");')
-    patch('window.esploader=h,', '')
-    patch('async writeFlash(t){', '''async writeFlash(t){
-      if(location.hostname!=="127.0.0.1")throw Error("Hardware acceptance pending");
-      await preflight(this,t,images);
-      await this.writeCheckedImages(t);
-      for(const item of images)
-        if(await this.flashMd5sum(item.offset,item.size)!==item.md5)
-          throw Error("Flash readback failed. Stop testing.");
-    }async writeCheckedImages(t){''')
-    dialog.write_text('// Modified for TamaPoke: blank-board check, no erase, local acceptance only.\n'
-                      'import {preflight} from "../guard.mjs";\nconst images='
-                      + json.dumps(parts) + ';\n' + js, encoding="utf-8")
+def bundle():
+    out = SITE / "page.js"
+    subprocess.run(["node", "installer/bundle.cjs", str(out)], check=True)
+    digest = hashlib.sha256(out.read_bytes()).digest()
+    out = out.rename(SITE / (digest.hex()[:16] + "-page.js"))
+    integrity = "sha256-" + base64.b64encode(digest).decode()
+    # Retain the third-party notices alongside the self-hosted browser code.
+    notices = []
+    modules = Path("build/node_modules")
+    for dep in json.loads((SRC/"package-lock.json").read_text())["packages"]:
+        if dep and "esbuild" not in dep:
+            for f in sorted((modules.parent / dep).iterdir()):
+                if f.is_file() and f.name.lower().startswith(("license", "notice", "copying")):
+                    notices.append(f"--- {dep}/{f.name} ---\n" + f.read_text("utf-8"))
+    (SITE/"browser-licenses.txt").write_text("\n".join(notices), encoding="utf-8")
+    return out.name, integrity
 
 
 def main():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     check(not subprocess.check_output(["git", "status", "--porcelain"]), "Dirty checkout")
     parts, flags = verify()
+    publish(revision, parts, flags)
+
+
+def publish(revision, parts, flags):
     SITE.mkdir()
     for p in parts:
         data = (BUILD / p["path"]).read_bytes()
         check(not re.search(rb"(?i)[a-z]:[\\/]users[\\/]", data), "Local user path in firmware")
+        check(sha(data) == p["sha256"], "Image changed during packaging")
         p["path"] = p["sha256"][:16] + "-" + p["path"]
         (SITE / p["path"]).write_bytes(data)
     manifest = dict(name="TamaPoke nommys edition", version=VERSION+"+"+revision,
@@ -161,12 +145,15 @@ def main():
                     partitions=[dict(name=n,offset=o,size=z) for n,_,_,o,z in LAYOUT])
     for name, obj in [("manifest", manifest), ("build", metadata)]:
         (SITE / (name+".json")).write_text(json.dumps(obj, indent=2)+"\n")
-    vendor(parts)
-    for file in ["style.css", "page.mjs", "guard.mjs", "egg.svg"]:
+    script, integrity = bundle()
+    for file in ["style.css", "egg.svg"]:
         shutil.copy(SRC / file, SITE)
     for file in ["LICENSE", "CREDITS.md", "docs/LICENSING.md"]:
         shutil.copy(file, SITE)
     html = (SRC / "index.html").read_text("utf-8")
+    for name in ("manifest", "build"):
+        html = html.replace("@" + name.upper() + "@", sha((SITE / (name + ".json")).read_bytes()))
+    html = html.replace("@SCRIPT@", script).replace("@INTEGRITY@", integrity)
     (SITE/"index.html").write_text(html.replace("@VERSION@", VERSION).replace("@SHA@", revision)
                                   .replace("@SHORT@", revision[:10]), encoding="utf-8")
     sums = "".join(f"{sha(p.read_bytes())}  {p.relative_to(SITE).as_posix()}\n"

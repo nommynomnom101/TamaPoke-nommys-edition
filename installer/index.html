@@ -6,8 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>TamaPoke nommys edition · Hybrid installer</title>
   <link rel="icon" href="egg.svg">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="page.mjs"></script>
+  <link rel="stylesheet" href="style.css?v=@SHORT@">
+  <script type="module" src="@SCRIPT@" integrity="@INTEGRITY@"></script>
 </head>
 <body>
 <header>
@@ -27,38 +27,34 @@
       <i>✦</i><i>✦</i><i>+</i>
     </div>
   </section>
-  <aside><strong>Flashing is on hold.</strong> No physical installation or upgrade has passed acceptance yet. Flashing can destroy your game. This page cannot write to your board.</aside>
-
-  <div class="paths">
-    <section>
-      <div class="label">Blank board</div>
-      <h2>First installation</h2>
-      <p>Only the Waveshare <strong>ESP32-S3-Touch-AMOLED-1.75</strong> with 16 MB flash, 8 MB OPI PSRAM and a writable FAT32 microSD is targeted.</p>
-      <button disabled>Install Hybrid · awaiting board test</button>
-      <template id="fresh">
-        <esp-web-install-button manifest="./manifest.json">
-          <button slot="activate">Install Hybrid on blank board</button>
-          <span slot="unsupported">Use desktop Chrome or Edge.</span>
-        </esp-web-install-button>
-      </template>
-    </section>
-    <section>
-      <div class="label">Existing game or unknown board</div>
-      <h2>Keep your saves</h2>
-      <p>The first-install files replace the partition table and OTA boot selection. Avoiding full-chip erase cannot protect your progress by itself. <a href="#backup">Back up both stores.</a></p>
-      <button disabled>Update · no verified procedure</button>
-    </section>
-  </div>
+  <aside><strong>Either option can destroy your Pokémon and progress.</strong>
+    This release hasn’t been tested on a physical board. There’s no verified save-preserving update.
+    <a href="#backup">Back up both stores.</a></aside>
+  <section class="install">
+    <div class="label">USB installation</div>
+    <h2>Connect your TamaPoke</h2>
+    <p>Use desktop Chrome or Edge and a USB-C data cable. Check for the
+      <strong>Waveshare ESP32-S3-Touch-AMOLED-1.75</strong> with a 466 × 466 display,
+      16 MB flash and 8 MB OPI PSRAM. Hybrid needs a <strong>writable FAT32 microSD</strong>.</p>
+    <button id="install" disabled data-version="@VERSION@" data-revision="@SHA@"
+      data-build="@BUILD@" data-manifest="@MANIFEST@">Install TamaPoke nommys edition</button>
+    <p id="serial" role="status">This browser cannot connect to your TamaPoke. Open this page in a supported Chrome or Edge browser on your computer.</p>
+    <noscript>Enable JavaScript to use the installer.</noscript>
+    <div class="choices">
+      <div><b>Without full erase · default</b><br>Overwrites four firmware regions, including the partition table and OTA boot selection. Existing saves may become inaccessible.</div>
+      <div><b>Full erase · optional</b><br>Permanently wipes all internal flash before installation. The browser leaves the card alone, but its Collection may lose its link to the player.</div>
+    </div>
+  </section>
 
   <section id="setup" class="block">
     <div class="label">Before you connect</div>
     <h2>Setup guide</h2>
-    <p id="serial">Desktop Chrome or Edge over HTTPS is required for Web Serial.</p>
+    <p>Open this HTTPS page directly on your computer. Mobile and embedded browsers such as TikTok may lack Web Serial.</p>
     <details open>
       <summary>Check the board and microSD</summary>
       <ol>
-        <li>Match the printed model above and the 466 × 466 round touchscreen. Stop for the <b>-C</b> variant, other displays or uncertain memory. Chip detection cannot identify the board or wiring.</li>
-        <li>For testing, choose a spare blank board and a disposable FAT32 card. On your computer, check the card properties, save a small text file, safely eject, reinsert and read it back. Stop if the card is read-only. Never format a game card.</li>
+        <li>Match the printed model above and the 466 × 466 round touchscreen. Stop for the <b>-C</b> variant, other displays or uncertain memory. The installer checks the chip and flash size. It cannot verify the display, wiring, PSRAM or board revision.</li>
+        <li>For a new game, use a spare writable FAT32 card. On your computer, check the card properties, save a small text file, safely eject, reinsert and read it back. Stop if the card is read-only. Never format a game card.</li>
         <li>With power off, insert the card. Hybrid needs writable storage even without artwork. Built-in shapes and names work without sprites. Optional compatible files you have permission to use go in <code>/mons</code>. Leave <code>/collection</code> intact.</li>
       </ol>
     </details>
@@ -69,11 +65,12 @@
     </details>
     <details>
       <summary>Connect by USB or troubleshoot a missing port</summary>
-      <p>These steps are for spare-board tests. The public buttons stay disabled even with a working connection.</p>
+      <p>Connecting can restart the board in download mode. Finish your backup before connecting.</p>
       <ol>
         <li>Use desktop Chrome or Edge. Connect directly with a USB data cable. Close serial monitors and other tabs using the port.</li>
-        <li>If the board won’t synchronize, hold BOOT while cycling board power, then release BOOT. See the <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Firmware-Flashing">board guide</a> for download mode only. Skip its erase and demo instructions.</li>
-        <li>Compare the port list before and after plugging in. Select only the new port. If none appears, try another data cable or USB port and check OS permissions. Cancel if uncertain.</li>
+        <li>If the board won’t synchronize, hold BOOT, tap RESET, then release BOOT. If needed, hold BOOT while cycling board power. See the <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Firmware-Flashing">board guide</a> for download mode only. Skip its erase and demo instructions.</li>
+        <li>Click Install. Compare the port list before and after plugging in. Select only the new port. If none appears, try another data cable or USB port and check OS permissions. Cancel if uncertain.</li>
+        <li>Review the choice and acknowledge the risk. Leave full erase unchecked unless you intend to wipe the device. Keep the cable connected until all four regions verify. Power off, insert the card and power on without holding BOOT.</li>
         <li>Stop after a write, verification or recovery error. Keep the logs private and preserve the board and card. Never use factory reset, erase or repartitioning as a fix.</li>
       </ol>
     </details>
@@ -82,24 +79,16 @@
     <div class="label">Release candidate</div>
     <h2>Release notes</h2>
     <p>Hybrid pairs player and party checkpoints with the SD Collection. It checks ownership and storage before capture and reconciles interrupted transfers. Explore works without a sprite pack. No third-party sprites or extracted music are included.</p>
-    <details>
-      <summary>What must pass on hardware?</summary>
-      <ol>
-        <li>Match the exact spare model and memory. Verify the hosted image hashes and a blank flash baseline. Use a disposable writable FAT32 card.</li>
-        <li>Test the same guarded browser build locally. Confirm occupied flash is refused without writes. On the blank board, record all four writes and confirm no chip erase. Compare readback and untouched ranges before gameplay.</li>
-        <li>Check version, display, touch, RTC and starter. Explore, capture, deposit and withdraw without sprites. Cold boot and verify party, progress and Collection. Confirm unavailable storage blocks capture without spending a ball.</li>
-        <li>Record the board, browser, commit, hashes and results. Approve only that first-install candidate. Upgrades need separate tests of NVS, OTA selection, storage, recovery and paired restore.</li>
-      </ol>
-      <p><a href="https://github.com/nommynomnom101/TamaPoke-nommys-edition/blob/@SHA@/docs/WEB-INSTALLER.md">Maintainer test procedure ↗</a></p>
-    </details>
+    <p>Physical flashing, boot, touch, storage recovery and save migration remain unverified.
+      <a href="https://github.com/nommynomnom101/TamaPoke-nommys-edition/blob/@SHA@/docs/WEB-INSTALLER.md">Test coverage and limitations ↗</a></p>
     <details>
       <summary>Inspect the build and verify downloads</summary>
-      <p>First-install test files only. Other flash tools may erase the entire device. Do not use these files to update a game.</p>
+      <p>These files install the complete game. Other flash tools may erase the device without the checks on this page.</p>
       <p><a href="manifest.json">Manifest</a> · <a href="build.json">Flash layout &amp; revision</a> · <a href="SHA256SUMS.txt">SHA-256 checksums</a></p>
       <button id="verify" hidden>Verify four downloads</button>
       <p role="status" id="result">This check compares downloads with build records. It never opens a serial port.</p>
     </details>
   </section>
 </main>
-<footer>Unofficial fan project · <a href="CREDITS.md">Credits</a> · <a href="LICENSING.md">Licensing</a> · <a href="esp/LICENSE">ESP Web Tools license</a></footer>
+<footer>Unofficial fan project · <a href="CREDITS.md">Credits</a> · <a href="LICENSING.md">Licensing</a> · <a href="browser-licenses.txt">Browser library licenses</a></footer>
 </body></html>

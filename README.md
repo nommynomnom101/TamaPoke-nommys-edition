@@ -2,10 +2,9 @@
 
 [**Open the Hybrid web installer**](https://nommynomnom101.github.io/TamaPoke-nommys-edition/)
 
-**Flashing is disabled.** The page verifies downloads and lists the build commit.
-First-install test images replace the partition table and OTA boot selection.
-Never use them on an existing game. No physical installation or save-preserving
-update has passed acceptance. [Safety review and board checklist](docs/WEB-INSTALLER.md)
+**Public installation is enabled. Physical board testing is pending.**
+Use desktop Chrome or Edge. Both choices can destroy Pokémon and player progress.
+There is no verified save-preserving update. [How it works and what was tested](docs/WEB-INSTALLER.md)
 
 ## About
 
@@ -39,10 +38,12 @@ Regional progression and Explore work with an empty sprite folder. Explore prefe
 
 ## Installation
 
-1. Choose **Code → Download ZIP**, extract it, and name the folder containing `TamaPoke.ino` **TamaPoke**. Open PowerShell in that folder.
-2. Install the pinned dependencies in the [build guide](docs/BUILDING.md). Run `python tools/generate_preview_assets.py --check`.
-3. Run `powershell -ExecutionPolicy Bypass -File tools/build-esp32.ps1 -Mode Hybrid`. It compiles the complete game, including the save-write guards. Build outputs appear in `build/hybrid-rc-final-esp32/`. Compiling alone leaves the board untouched.
-4. **Fresh install on a spare board:** follow the first-install procedure with a disposable card and the images from one build. **Existing game:** back up both flash/NVS and the complete SD card first. A save-preserving upgrade procedure still needs board validation. [Hardware and installation guide](docs/INSTALLATION.md)
+1. Check the hardware above. Back up the complete flash and SD card together before replacing an existing game. Prepare a writable FAT32 microSD.
+2. Open the [installer](https://nommynomnom101.github.io/TamaPoke-nommys-edition/), connect with a USB-C data cable, click **Install TamaPoke nommys edition** and select the board's port.
+3. Review the risks. The default rewrites four firmware regions including the partition table and OTA boot selection. Optional full erase requires typing **ERASE** and confirming. It permanently wipes internal flash and may break ownership of the SD Collection.
+4. Wait for verification. Power off, insert the card and restart without holding BOOT. [Troubleshooting and backup guidance](docs/INSTALLATION.md)
+
+Developers can compile locally using the [Hybrid build guide](docs/BUILDING.md). The browser installer requires no local development tools.
 
 ## Important warnings
 

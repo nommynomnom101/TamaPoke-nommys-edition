@@ -8,6 +8,6 @@
 | Fresh board installation | Pending on the specified Waveshare board with a disposable FAT32 card. |
 | Existing games | Pending paired flash/NVS and SD restore, migration, interrupted upgrade, active-slot and rollback testing. |
 | Physical gameplay | Pending cold boots, touch, wake, RTC, battery, audio, sensor, card removal, power loss and peer transfers. |
-| Firmware binaries and installer | GitHub Pages hosts test images. Flashing is disabled pending [hardware acceptance](WEB-INSTALLER.md). |
+| Firmware binaries and installer | GitHub Pages [installation](WEB-INSTALLER.md) is enabled with explicit risk acknowledgement. Physical verification is pending. |
 
 [Validation](VALIDATION.md) · [Installation](INSTALLATION.md) · [License scope](LICENSING.md)

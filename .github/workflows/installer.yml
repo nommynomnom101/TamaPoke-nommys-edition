@@ -34,9 +34,9 @@ jobs:
       - name: Verify and package
         id: verify
         run: |
-          curl -fsSL --retry 3 https://registry.npmjs.org/esp-web-tools/-/esp-web-tools-10.5.2.tgz -o build/tools.tgz
+          cp installer/package*.json build/
+          npm ci --prefix build --ignore-scripts --no-audit --no-fund
           python3 installer/package.py
-          node installer/test-guard.mjs
           python3 -m venv build/venv
           build/venv/bin/pip install playwright==1.56.0
           build/venv/bin/python installer/test-page.py
@@ -66,7 +66,6 @@ jobs:
         run: |
           base=https://nommynomnom101.github.io/TamaPoke-nommys-edition
           query="?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          mkdir esp
           for attempt in {1..18}; do
             if curl -fsS "$base/SHA256SUMS.txt$query" -o sums && echo "$SUMS  sums" | sha256sum -c; then
               while read -r hash path; do
@@ -79,3 +78,21 @@ jobs:
             sleep 10
           done
           exit 1
+  live-browser:
+    needs: deploy
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [chrome, msedge]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Exercise the deployed installer using simulated serial ports
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python -m pip install playwright==1.56.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python installer/test-page.py --live --channel ${{ matrix.channel }}
