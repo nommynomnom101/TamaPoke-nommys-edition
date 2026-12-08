@@ -529,6 +529,11 @@ int main(int argc, char **argv) {
       else if (!strcmp(shot, "box")) { onSwipe(-1); onTap(233, 344); }
       else if (!strcmp(shot, "explore")) { onSwipe(1); onTap(301, 358); }
       else if (!strcmp(shot, "gyms")) { onSwipe(1); }
+      else if (!strcmp(shot, "battle-art")) startBattle(9, 5);
+      else if (!strcmp(shot, "trial-art")) {
+        playerOpen = true; playerPage = 6;
+        for (uint8_t i=0; i<TRAINER_GYMS; ++i) pet.winBadge(6,i,false);
+      }
       else if (!strcmp(shot, "ladder")) { onSwipe(1); onTap(233, 138); }
       render();
     }

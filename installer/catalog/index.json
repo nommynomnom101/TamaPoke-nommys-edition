@@ -1,0 +1,75 @@
+{
+  "revision": "81c126715dbf8e333ed940113c223f4fa1b88921",
+  "regions": [
+    {
+      "region": "KANTO",
+      "lo": 1,
+      "hi": 151,
+      "file": "kanto-194cb2e21570.json",
+      "hash": "194cb2e21570edaabced0f5e74579e654e197086bb5949adf08bfca97bf2c81c",
+      "normal": 17,
+      "shiny": 6,
+      "bytes": 2148548
+    },
+    {
+      "region": "JOHTO",
+      "lo": 152,
+      "hi": 251,
+      "file": "johto-91c1259bddee.json",
+      "hash": "91c1259bddee2efc779202cd46775fa12a4e3e6d0ca2f4a5630b57dafc13b5ce",
+      "normal": 13,
+      "shiny": 5,
+      "bytes": 1590184
+    },
+    {
+      "region": "HOENN",
+      "lo": 252,
+      "hi": 386,
+      "file": "hoenn-88a38ec413d0.json",
+      "hash": "88a38ec413d05e5f8f55dd434b8019033982829d08fff4de7c9b8b3349df8d9c",
+      "normal": 11,
+      "shiny": 3,
+      "bytes": 1269792
+    },
+    {
+      "region": "SINNOH",
+      "lo": 387,
+      "hi": 493,
+      "file": "sinnoh-fe62d88ba74a.json",
+      "hash": "fe62d88ba74a68044d50da45c42a383daf45ca314b24d097911ca82a9dcecbe2",
+      "normal": 3,
+      "shiny": 1,
+      "bytes": 564192
+    },
+    {
+      "region": "UNOVA",
+      "lo": 494,
+      "hi": 649,
+      "file": "unova-e0c131afd978.json",
+      "hash": "e0c131afd97880dcc1df7882cc9d8646c4196bfc56400d73b6623c9c1ea92127",
+      "normal": 143,
+      "shiny": 142,
+      "bytes": 23103641
+    },
+    {
+      "region": "KALOS",
+      "lo": 650,
+      "hi": 721,
+      "file": "kalos-f79498276d9b.json",
+      "hash": "f79498276d9b0ea9882d5959975a14bc0686d3df3340f7e6e6801a42ee932058",
+      "normal": 71,
+      "shiny": 71,
+      "bytes": 12142778
+    },
+    {
+      "region": "ALOLA",
+      "lo": 722,
+      "hi": 809,
+      "file": "alola-3f9c51df0d3c.json",
+      "hash": "3f9c51df0d3c0fcbd12d0ba897f804f5230a0a750649170479b1fd1afedb8c5e",
+      "normal": 84,
+      "shiny": 84,
+      "bytes": 15934150
+    }
+  ]
+}

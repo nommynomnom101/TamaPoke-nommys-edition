@@ -15,6 +15,7 @@ bool sdArtDirty = false;
 uint16_t sdInstalledRegionArt = 0;
 #endif
 bool sdBackupActive = false;
+static bool artSession = false;
 static uint32_t sdBackupLastMs = 0;
 static const uint32_t SD_BACKUP_TIMEOUT_MS = 120000UL;
 SdThumbs thumbs;
@@ -22,13 +23,9 @@ SdThumbs thumbs;
 void sdBackupPoll(uint32_t nowMs) {
   if (sdBackupActive && nowMs - sdBackupLastMs > SD_BACKUP_TIMEOUT_MS) {
     sdBackupActive = false;
+    artSession = false;
     Serial.println("SDBACKUP TIMEOUT");
   }
-}
-
-static uint32_t crc32Step(uint32_t crc,const uint8_t *data,size_t n) {
-  while(n--){crc^=*data++;for(uint8_t b=0;b<8;b++)crc=(crc>>1)^((crc&1)?0xEDB88320UL:0);}
-  return crc;
 }
 
 static String pathHex(const char *path) {
@@ -51,12 +48,7 @@ static bool decodeBackupPath(const String &hex,String &path) {
   return path.startsWith("/")&&!path.endsWith("/")&&path.indexOf("..")<0;
 }
 
-static bool fileCrc(File &f,uint32_t &size,uint32_t &crc) {
-  size=(uint32_t)f.size();crc=0xFFFFFFFFUL;uint32_t got=0;uint8_t buf[1024];
-  while(got<size){size_t want=min<size_t>(sizeof(buf),size-got);size_t n=f.read(buf,want);
-    if(!n||n>want)return false;crc=crc32Step(crc,buf,n);got+=n;}
-  crc^=0xFFFFFFFFUL;return got==size;
-}
+#include "sprite_upload.h"
 
 static bool walkBackupDir(const char *path,uint32_t &files,uint32_t &dirs,uint8_t depth) {
   // File::openNextFile() hides read/open errors behind an empty File, which
@@ -106,10 +98,10 @@ bool PmdMon::load(int16_t dexNum, bool shiny) {
 
   char path[28];
   snprintf(path, sizeof(path), "/mons/p%s%03u.bin", shiny ? "s" : "", (unsigned)dexNum);
-  File f = SD_MMC.open(path, FILE_READ);
+  File f = openArt(path);
   if (!f && shiny) {  // sin shiny PMD: usa el normal
     snprintf(path, sizeof(path), "/mons/p%03u.bin", (unsigned)dexNum);
-    f = SD_MMC.open(path, FILE_READ);
+    f = openArt(path);
   }
   if (!f) return false;
 
@@ -131,13 +123,15 @@ bool PmdMon::load(int16_t dexNum, bool shiny) {
 
   const uint8_t *p = blob + 7 + palCount * 2;
   const uint8_t *end = blob + size;
-  for (uint8_t i = 0; i < nActs && p + 4 <= end; i++) {
+  if (!nActs || nActs > PMD_NACTS || !palCount) { unload(); return false; }
+  for (uint8_t i = 0; i < nActs; i++) {
+    if (end-p < 4) { unload(); return false; }
     uint8_t id = p[0], w = p[1], h = p[2], nf = p[3];
     p += 4;
-    if (id >= PMD_NACTS || nf > 24) { unload(); return false; }
+    if (id >= PMD_NACTS || acts[id].frames || nf > 24) { unload(); return false; }
     // valida que ms[] y los datos del frame caben en el blob (archivo truncado)
     uint32_t bytes = (uint32_t)nf * 2 + (uint32_t)w * h * nf;
-    if (w == 0 || h == 0 || nf == 0 || p + bytes > end) { unload(); return false; }
+    if (w == 0 || h == 0 || nf == 0 || bytes > (uint32_t)(end-p)) { unload(); return false; }
     PmdAct &a = acts[id];
     a.w = w;
     a.h = h;
@@ -147,6 +141,9 @@ bool PmdMon::load(int16_t dexNum, bool shiny) {
       p += 2;
     }
     if (!pmdActTimed(a)) { unload(); return false; }
+    for (uint32_t j=0; j<(uint32_t)w*h*nf; ++j) {
+      if (p[j]!=255 && p[j]>=palCount) { unload(); return false; }
+    }
     a.data = p;
     p += (uint32_t)w * h * nf;
     // fila mas baja con contenido en cualquier frame: anclar por los pies
@@ -162,6 +159,7 @@ bool PmdMon::load(int16_t dexNum, bool shiny) {
     }
     a.base = base;
   }
+  if (p != end || !acts[PMD_IDLE].frames) { unload(); return false; }
   loaded = true;
   Serial.printf("cargado %s (%u KB)\n", path, size / 1024);
   return true;
@@ -182,12 +180,13 @@ void PmdMon::unload() {
 bool SdThumbs::load() {
   clear();
   if (!sdReady) return false;
-  File f = SD_MMC.open("/mons/thumbs.bin", FILE_READ);
+  File f = openArt("/mons/thumbs.bin");
   if (!f) {
     Serial.println("sin thumbs.bin (galeria sin miniaturas)");
     return false;
   }
   size = f.size();
+  if (size < 6 || size > 4UL*1024*1024) { clear(); return false; }
   data = (uint8_t *)ps_malloc(size);
   if (!data || f.read(data, size) != size || !acceptHeader()) {
     Serial.println("thumbs.bin invalido");
@@ -213,7 +212,7 @@ bool sdSpeciesArtwork(int16_t dex) {
   if (!sdReady || dex < 1 || dex > DEX_COUNT) return false;
   char path[24];
   snprintf(path, sizeof(path), "/mons/p%03u.bin", static_cast<unsigned>(dex));
-  File sprite = SD_MMC.open(path, FILE_READ);
+  File sprite = openArt(path);
   uint8_t header[7];
   return sprite && !sprite.isDirectory() && sprite.read(header, sizeof(header)) == sizeof(header) &&
          sdPmdHeader(header, sprite.size());
@@ -236,7 +235,7 @@ void sdScanRegionArt(bool verbose) {
     for (int i = 0; i < 3 && all; i++) {
       char path[28];
       snprintf(path, sizeof(path), "/mons/p%03u.bin", (unsigned)probe[i]);
-      File f = SD_MMC.open(path, FILE_READ);
+      File f = openArt(path);
       if (!f) all = false; else f.close();
     }
     if (all) mask |= (uint16_t)(1u << r);
@@ -275,10 +274,10 @@ bool SdMon::load(int16_t dexNum, bool shiny) {
 
   char path[24];
   snprintf(path, sizeof(path), "/mons/%s%03u.bin", shiny ? "s" : "", (unsigned)dexNum);
-  File f = SD_MMC.open(path, FILE_READ);
+  File f = openArt(path);
   if (!f && shiny) {  // sin variante shiny: usa la normal
     snprintf(path, sizeof(path), "/mons/%03u.bin", (unsigned)dexNum);
-    f = SD_MMC.open(path, FILE_READ);
+    f = openArt(path);
   }
   if (!f) {
     Serial.printf("no existe %s\n", path);
@@ -350,6 +349,7 @@ void SdMon::unload() {
 // ---------------------------------------------------------------------------
 
 bool sdSerialCommand(const String &line) {
+  if (artCommand(line)) return true;
   if (line == "SDBEGIN") {
     if (!sdReady || SD_MMC.cardType() == CARD_NONE) { Serial.println("SDBEGIN ERR NO_SD"); return true; }
     if (sdBackupActive) { sdBackupLastMs=millis();Serial.println("SDBEGIN OK ACTIVE");return true; }

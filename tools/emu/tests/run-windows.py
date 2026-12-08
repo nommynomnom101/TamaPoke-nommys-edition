@@ -64,7 +64,7 @@ class NativeRun:
             self.flags.append('/DTAMAPOKE_PERSONAL_TEST=1')
 
     def includes(self, name):
-        if name != "power_policy_test" and (name == "gameplay_save_test") != self.hybrid:
+        if name != "power_policy_test" and (name in {"gameplay_save_test", "art_upload_test"}) != self.hybrid:
             return False
         if self.boot and not self.hybrid and name in SKETCH_TESTS and name != "boot_test":
             return False
@@ -113,7 +113,7 @@ class NativeRun:
             objects = [*CORE, *STORAGE, *SKETCH[:-1], "boot_authority", "gameplay_save", "ownership", "pedometer"]
         elif name == "synth_test":
             objects = ["gbsynth"]
-        elif name in {"sd_backup_test", "power_policy_test"}:
+        elif name in {"sd_backup_test", "power_policy_test", "art_upload_test"}:
             objects = []
         elif name == "sprite_test":
             objects += ["host_impl", "font"]
@@ -177,7 +177,7 @@ class NativeRun:
                             *(f"{n}.obj" for n in objects), str(lib / "SDL2main.lib"),
                             str(lib / "SDL2.lib"), "shell32.lib"], "sdl.link.log"):
             return False
-        shots = ["starter", "gameplay", "mart", "menu", "clock", "box", "explore", "gyms", "ladder", "recovery"] if self.hybrid else ["main" if self.boot else "starter"]
+        shots = ["starter", "gameplay", "mart", "menu", "clock", "box", "explore", "gyms", "ladder", "battle-art", "trial-art", "recovery"] if self.hybrid else ["main" if self.boot else "starter"]
         with tempfile.TemporaryDirectory(dir=self.out) as fixture:
             root = Path(fixture)
             card = root / "sd"

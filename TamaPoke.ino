@@ -55,15 +55,15 @@ static bool freshStartReleaseRequired = false;
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 #if TAMAPOKE_PERSONAL_TEST
-#define FW_VERSION "3.12-community-rc.1-personal"
+#define FW_VERSION "3.12-community-rc.2-personal"
 #else
-#define FW_VERSION "3.12-community-rc.1"
+#define FW_VERSION "3.12-community-rc.2"
 #endif
 #else
 #if TAMAPOKE_AUTHORITY_BOOT
-#define FW_VERSION "3.12-community-rc.1-authority"
+#define FW_VERSION "3.12-community-rc.2-authority"
 #else
-#define FW_VERSION "3.12-community-rc.1-legacy"
+#define FW_VERSION "3.12-community-rc.2-legacy"
 #endif
 #endif
 
@@ -1017,6 +1017,7 @@ void setup() {
   // y nadie lo vacia) -> con timeout 0 los mensajes se descartan
   Serial.setTxTimeoutMs(0);
   Serial.printf("TamaPoke fw v%s\n", FW_VERSION);
+  Serial.println("Badge vectors: Stephen Griffiths 2011 / SteGriff/pokemon-badges, traced from Bulbapedia; adapted to indexed pixels. CC BY 3.0 https://creativecommons.org/licenses/by/3.0/");
   Serial.printf("SAVE STORAGE: namespace=%s Collection=%s\n", TAMAPOKE_SAVE_NAMESPACE, TAMAPOKE_COLLECTION_ROOT);
   Wire.begin(IIC_SDA, IIC_SCL);
   // CST9217 (tactil), AXP2101 (PMU) y PCF85063 (RTC) comparten este bus I2C.
@@ -1577,7 +1578,8 @@ void handleSerial() {
     return;
   }
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  if (line == "SDBEGIN" || line == "SDEND" || line == "SDFINISH" ||
+  if (line == "ARTBEGIN" || line == "ARTEND" || line == "ARTHELLO" || line == "ARTTHUMBS" || line.startsWith("ARTINFO ") ||
+      line.startsWith("ARTPUT ") || line.startsWith("PUT ") || line == "SDBEGIN" || line == "SDEND" || line == "SDFINISH" ||
       line == "SDSTATUS" || line == "SDWALK" || line.startsWith("SDGET ")) {
     sdSerialCommand(line);
     return;

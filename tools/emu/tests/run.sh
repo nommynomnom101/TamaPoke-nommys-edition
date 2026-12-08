@@ -74,9 +74,9 @@ for src in "$HERE"/*_test.cpp; do
   [ -n "$FILTER" ] && [[ "$name" != *"$FILTER"* ]] && continue
   # The preview loop intentionally bypasses every legacy gameplay entry point.
   if [ "$GAMEPLAY" = 1 ]; then
-    { [ "$name" = gameplay_save_test ] || [ "$name" = power_policy_test ]; } || continue
+    { [ "$name" = gameplay_save_test ] || [ "$name" = power_policy_test ] || [ "$name" = art_upload_test ]; } || continue
   else
-    [ "$name" != gameplay_save_test ] || continue
+    [ "$name" != gameplay_save_test ] && [ "$name" != art_upload_test ] || continue
     if [ "$BOOT" = 1 ] && [ "$name" != boot_test ] && needs_sketch "$name"; then continue; fi
   fi
   extra=()
@@ -91,7 +91,7 @@ for src in "$HERE"/*_test.cpp; do
     recovery_test|ownership_test) srcs+=("$ROOT"/{collection,collection_migration,save_ownership,ownership}.cpp); extra+=(-I"$HERE/sim_sd" -DTAMAPOKE_HOST_RECOVERY=1);;
     transfer_test) ;; # supplies its own SD stub for transaction fault injection
     synth_test) srcs=("$ROOT/gbsynth.cpp");;
-    sd_backup_test|power_policy_test) srcs=();;
+    sd_backup_test|power_policy_test|art_upload_test) srcs=();;
     *) srcs+=("$EMU/collection_stub.cpp");;
   esac
   if [ "$BOOT" = 1 ]; then

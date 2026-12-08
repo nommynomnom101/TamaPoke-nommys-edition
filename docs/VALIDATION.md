@@ -1,4 +1,12 @@
-# Validation of 3.12-community-rc.1
+# Validation
+
+## 3.12-community-rc.2
+
+The Hybrid emulator renders twelve scenes with synthetic state, including the illustrated battle screen and the earned Alola medals. The storage harness runs the production artwork commands against a disposable filesystem. It exercises creation of a missing mons directory, CRC and byte-count failures, stale replacement, short transfer, failed FAT rename, recovery of the previous file, path restrictions, free space and backup locking. The browser checks cover source and packed hashes, complete regional transfer, manual ZIPs, card verification, retry and thumbnail merging. Each release workflow checks its published files and simulates USB on Chrome and Edge. [Installer checks](../.github/workflows/installer.yml) · [Emulator captures](ASSETS.md)
+
+No rc.2 real-card throughput, on-device heap high-water mark, physical power-cut behavior or save-preserving migration has been measured. The earlier community installation report concerns rc.1.
+
+## 3.12-community-rc.1 baseline
 
 The release source was staged into a ZIP, extracted into a clean directory
 without a Git checkout or prebuilt binaries, then tested. The final archive

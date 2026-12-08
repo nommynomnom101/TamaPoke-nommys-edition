@@ -157,6 +157,8 @@ def suite(browser, url, revision):
         other.goto(url)
         expect(other.locator("#install")).to_be_disabled()
         expect(other.locator("#serial")).to_contain_text("Open this page in a supported Chrome or Edge")
+        expect(other.locator("#art-connect")).to_be_disabled()
+        expect(other.locator("#art-status")).to_contain_text("desktop Chrome or Edge")
         other.close()
     print("PASS browser and protocol suite", build["revision"], browser.version, flush=True)
 

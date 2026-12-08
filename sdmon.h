@@ -76,7 +76,7 @@ struct SdThumbs {
   bool acceptHeader() {
     if (!data || size < 6 || memcmp(data, "TPTH", 4)) return false;
     memcpy(&count, data + 4, 2);
-    loaded = 6u + 4u * count <= size;
+    loaded = count <= DEX_COUNT && 6u + 4u * count <= size;
     return loaded;
   }
   const uint8_t *get(int16_t dex) const {
@@ -86,7 +86,8 @@ struct SdThumbs {
     if (offset < 6u + 4u * count || offset > size || size - offset < 3) return nullptr;
     const uint8_t *entry = data + offset;
     const uint32_t bytes = 3u + 2u * entry[2] + (uint32_t)entry[0] * entry[1];
-    return bytes <= size - offset ? entry : nullptr;
+    if (!entry[0] || !entry[1] || !entry[2] || entry[0]>40 || entry[1]>40 || bytes>size-offset) return nullptr;
+    return entry;
   }
 };
 extern SdThumbs thumbs;

@@ -11,7 +11,7 @@ from pathlib import Path
 BUILD = Path("build/hybrid-rc-final-esp32")
 SITE = Path("build/site")
 SRC = Path("installer")
-VERSION = "3.12-community-rc.1"
+VERSION = "3.12-community-rc.2"
 FQBN = "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB"
 # Reviewed limits. Take addresses and filenames from flash_args, reject drift.
 PROFILE = [
@@ -103,12 +103,16 @@ def verify():
     return parts, flags
 
 
-def bundle():
-    out = SITE / "page.js"
-    subprocess.run(["node", "installer/bundle.cjs", str(out)], check=True)
+def bundle(name):
+    out = SITE / (name + ".js")
+    subprocess.run(["node", "installer/bundle.cjs", str(out), f"installer/{name}.mjs"], check=True)
     digest = hashlib.sha256(out.read_bytes()).digest()
-    out = out.rename(SITE / (digest.hex()[:16] + "-page.js"))
+    out = out.rename(SITE / (digest.hex()[:16] + "-" + name + ".js"))
     integrity = "sha256-" + base64.b64encode(digest).decode()
+    return out.name, integrity
+
+
+def licenses():
     # Retain the third-party notices alongside the self-hosted browser code.
     notices = []
     modules = Path("build/node_modules")
@@ -118,7 +122,35 @@ def bundle():
                 if f.is_file() and f.name.lower().startswith(("license", "notice", "copying")):
                     notices.append(f"--- {dep}/{f.name} ---\n" + f.read_text("utf-8"))
     (SITE/"browser-licenses.txt").write_text("\n".join(notices), encoding="utf-8")
-    return out.name, integrity
+
+
+def catalog():
+    origin = SRC / "catalog"
+    dest = SITE / "catalog"
+    dest.mkdir()
+    raw = (origin / "index.json").read_bytes()
+    index = json.loads(raw)
+    (dest / "index.json").write_bytes(raw)
+    source = "https://github.com/PMDCollab/SpriteCollab/tree/" + index["revision"]
+    credits = ["Artist credits for browser-converted TPK2 animations and Idle thumbnails",
+               "Original sheets and contributor agreements: " + source,
+               "Terms: " + source + "/license_history",
+               "CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/",
+               "Character rights belong to their respective owners. Use noncommercially and retain credits."]
+    for region in index["regions"]:
+        name = region["file"]
+        check(re.fullmatch(r"[a-z]+-[0-9a-f]{12}\.json", name), "Invalid catalog filename")
+        data = (origin / name).read_bytes()
+        check(sha(data) == region["hash"], "Catalog digest mismatch")
+        rows = json.loads(data)
+        check(len(rows) == region["normal"] + region["shiny"], "Coverage mismatch")
+        for r in rows:
+            label = ("ps" if r["shiny"] else "p") + str(r["dex"]).zfill(3) + ".bin"
+            credits.append(label + "  " + source + "/sprite/" + r["folder"] + "  " +
+                           ", ".join(f"{artist} ({terms})" for artist, terms in r["credits"]))
+        (dest / name).write_bytes(data)
+    (dest / "credits.txt").write_text("\n".join(credits) + "\n", encoding="utf-8")
+    return sha(raw)
 
 
 def main():
@@ -145,12 +177,16 @@ def publish(revision, parts, flags):
                     partitions=[dict(name=n,offset=o,size=z) for n,_,_,o,z in LAYOUT])
     for name, obj in [("manifest", manifest), ("build", metadata)]:
         (SITE / (name+".json")).write_text(json.dumps(obj, indent=2)+"\n")
-    script, integrity = bundle()
+    script, integrity = bundle("page")
+    sprites, sprite_sri = bundle("sprites")
+    catalog_hash = catalog()
+    licenses()
     for file in ["style.css", "egg.svg"]:
         shutil.copy(SRC / file, SITE)
     for file in ["LICENSE", "CREDITS.md", "docs/LICENSING.md"]:
         shutil.copy(file, SITE)
     html = (SRC / "index.html").read_text("utf-8")
+    html = html.replace("@SPRITES@", sprites).replace("@SPRITES_SRI@", sprite_sri).replace("@CATALOG@", catalog_hash)
     for name in ("manifest", "build"):
         html = html.replace("@" + name.upper() + "@", sha((SITE / (name + ".json")).read_bytes()))
     html = html.replace("@SCRIPT@", script).replace("@INTEGRITY@", integrity)

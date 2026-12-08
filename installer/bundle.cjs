@@ -1,6 +1,6 @@
 const {buildSync} = require("../build/node_modules/esbuild");
 buildSync({
-  entryPoints: ["installer/page.mjs"],
+  entryPoints: [process.argv[3]],
   outfile: process.argv[2],
   nodePaths: ["build/node_modules"],
   bundle: true,

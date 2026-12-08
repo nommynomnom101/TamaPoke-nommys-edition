@@ -2,7 +2,7 @@
 
 [**Open the Hybrid web installer**](https://nommynomnom101.github.io/TamaPoke-nommys-edition/)
 
-**Public installation is enabled. Physical board testing is pending.**
+**Public installation is enabled. Physical testing of rc.2 is pending.**
 Use desktop Chrome or Edge. Both choices can destroy Pokémon and player progress.
 There is no verified save-preserving update. [How it works and what was tested](docs/WEB-INSTALLER.md)
 
@@ -10,7 +10,7 @@ There is no verified save-preserving update. [How it works and what was tested](
 
 Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles, take it exploring, and build a Collection that survives a reboot. This free, unofficial modification builds on Quique Tortosa’s TamaPoke, Dylan Dao’s expanded gameplay fork, and selected features from Squithy’s TamaPokeLAN. [Credits](CREDITS.md)
 
-**Source version `3.12-community-rc.1`. Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** This release has passed automated checks. Physical board and upgrade acceptance are still pending.
+**Source version `3.12-community-rc.2`. Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** This release has passed automated checks. Physical board and upgrade acceptance are still pending.
 
 ![The gameplay screen rendered by the emulator using built-in fallback art](docs/screens/gameplay.png)
 
@@ -51,11 +51,11 @@ Flashing can erase Pokémon and player progress. Keep verified paired backups be
 
 ## Optional sprites
 
-Sprite packs are optional and excluded from this repository. Without sprites, screens use built-in geometry, names or dex numbers. To supply compatible assets you have permission to use, power down the board, copy them into `/mons` on the card, and leave `/collection` intact. The guide explains supported formats, filenames, shiny variants and thumbnails. [Optional sprite setup](docs/ASSETS.md)
+Open **Install Pokémon sprites** on the same installer. Boot the game on a writable FAT32 card, connect, choose a region and install. The browser converts credited source sheets and verifies each uploaded file on the card. Regional downloads currently cover 342 normal sprites, 312 shinies and 342 thumbnails across all seven regions. You can also import compatible art for any of the 809 species or download a regional ZIP for manual SD copy. USB artwork transfer requires rc.2. Players on rc.1 can use manual copy without a firmware update. [Artwork and regional coverage](docs/ASSETS.md)
 
 ## Validation
 
-All 94 native regression suite runs passed across Legacy (50), Authority Preview (40), Standard Hybrid (2) and Personal Hybrid (2). The ESP32-S3 Hybrid build passed. The no-sprite regression exercised battle, capture, persistence and recovery, and checked that removing storage prevented capture and ball debit. Mocked audio and sensor tests and the SDL emulator smoke test passed. First install, physical board behavior and upgrades of existing games remain unverified. [Validation results](docs/VALIDATION.md)
+The rc.1 baseline passed 94 native regression suite runs. Rc.2 adds a production artwork-transfer test to the Standard and Personal Hybrid runs. The ESP32-S3 Hybrid build passed. The no-sprite regression exercised battle, capture, persistence and recovery, and checked that removing storage prevented capture and ball debit. Mocked audio and sensor tests and the SDL emulator smoke test passed. A community tester reported installation and gameplay on rc.1. Physical validation of rc.2 and save-preserving upgrades is pending. [Validation results](docs/VALIDATION.md)
 
 ## Known issues
 

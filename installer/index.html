@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>TamaPoke nommys edition · Hybrid installer</title>
   <link rel="icon" href="egg.svg">
   <link rel="stylesheet" href="style.css?v=@SHORT@">
   <script type="module" src="@SCRIPT@" integrity="@INTEGRITY@"></script>
+  <script type="module" src="@SPRITES@" integrity="@SPRITES_SRI@"></script>
 </head>
 <body>
 <header>
   <b><img src="egg.svg" alt=""> TamaPoke</b>
-  <nav><a href="#setup">Setup guide</a><a href="#release">Release notes</a>
+  <nav><a href="#sprites">Sprites</a><a href="#setup">Setup guide</a><a href="#release">Release notes</a>
   <a href="https://github.com/nommynomnom101/TamaPoke-nommys-edition">GitHub ↗</a></nav>
 </header>
 <main>
@@ -31,7 +32,7 @@
     This release hasn’t been tested on a physical board. There’s no verified save-preserving update.
     <a href="#backup">Back up both stores.</a></aside>
   <section class="install">
-    <div class="label">USB installation</div>
+    <div class="label">Step 1 · Firmware</div>
     <h2>Connect your TamaPoke</h2>
     <p>Use desktop Chrome or Edge and a USB-C data cable. Check for the
       <strong>Waveshare ESP32-S3-Touch-AMOLED-1.75</strong> with a 466 × 466 display,
@@ -44,6 +45,31 @@
       <div><b>Without full erase · default</b><br>Overwrites four firmware regions, including the partition table and OTA boot selection. Existing saves may become inaccessible.</div>
       <div><b>Full erase · optional</b><br>Permanently wipes all internal flash before installation. The browser leaves the card alone, but its Collection may lose its link to the player.</div>
     </div>
+  </section>
+
+  <section class="install" id="sprites" data-catalog="@CATALOG@">
+    <div class="label">Step 2 · Optional artwork</div>
+    <h2>Install Pokémon sprites</h2>
+    <p>Start the game with a writable FAT32 microSD card. Plug in the USB data cable, click Connect and select the game’s port. Leave BOOT released. You can return to add another region at any time.</p>
+    <button id="art-connect" disabled>Connect TamaPoke</button>
+    <p id="art-status" role="status">Loading the artwork catalog…</p>
+    <label for="region"><b>Region</b></label>
+    <select id="region"><option value="all">All available regions</option></select>
+    <p id="art-coverage"></p>
+    <button id="art-send" disabled>Install selected sprites</button>
+    <button id="art-check" disabled>Check installed sprites</button>
+    <p id="art-file" aria-live="off"></p><progress id="art-progress" value="0" max="1" aria-label="Artwork transfer progress"></progress>
+    <p>Artist sheets download directly from SpriteCollab and convert in your browser for personal, noncommercial use. Each region shows the available subset. The game supports all 809 species with or without these files. <a href="catalog/credits.txt">Per-file artist credits and terms</a>.</p>
+    <details><summary>Manual SD copy and personal packs</summary>
+      <p>Select one region to download a ZIP. Power off before removing the card, then merge the extracted mons folder into the card root. Keep your existing thumbs.bin when it covers other regions. The USB installer merges thumbnails for you.</p>
+      <button id="art-download" disabled>Download selected region ZIP</button>
+      <p><label for="local-art">Use compatible .bin files or a .pak you have permission to use</label><input type="file" id="local-art" multiple accept=".bin,.pak"></p>
+      <button id="use-catalog">Return to source catalog</button>
+    </details>
+    <details><summary>Connection and transfer help</summary>
+      <p>USB artwork transfers require rc.2 or compatible ART2 firmware. On rc.1 you can use manual SD copy without updating the game. Firmware installation carries a risk of losing saves.</p>
+      <p>Close serial monitors and other installer tabs. If you just flashed, restart in gameplay mode without holding BOOT. If a transfer stops, keep the card inserted, reconnect after two minutes and choose the region again. Matching files are skipped after readback. Check card free space and write protection if a write fails.</p>
+    </details>
   </section>
 
   <section id="setup" class="block">
@@ -79,7 +105,7 @@
     <div class="label">Release candidate</div>
     <h2>Release notes</h2>
     <p>Hybrid pairs player and party checkpoints with the SD Collection. It checks ownership and storage before capture and reconciles interrupted transfers. Explore works without a sprite pack. No third-party sprites or extracted music are included.</p>
-    <p>Physical flashing, boot, touch, storage recovery and save migration remain unverified.
+    <p>A community tester reported successful installation and gameplay on rc.1. Physical testing of rc.2, artwork transfer and save migration is pending.
       <a href="https://github.com/nommynomnom101/TamaPoke-nommys-edition/blob/@SHA@/docs/WEB-INSTALLER.md">Test coverage and limitations ↗</a></p>
     <details>
       <summary>Inspect the build and verify downloads</summary>

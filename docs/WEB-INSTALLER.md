@@ -77,3 +77,7 @@ sectors against a baseline. Check cold boot, version, touch, RTC, capture and
 Collection transfers without sprites. Verify persistence and that missing
 storage blocks capture without ball debit. Save-preservation claims require
 separate layout, migration, recovery and paired restore tests.
+
+## Add sprites after boot
+
+Use the separate **Install Pokémon sprites** section in normal gameplay mode with a writable FAT32 card. USB artwork installation requires rc.2. Select the port and region, install, then disconnect and restart. The firmware pauses gameplay during transfer, stages one file at a time in `/mons`, verifies it, and merges thumbnails across regions. Resume after an interruption by reconnecting and selecting the region again. Manual ZIPs can be used with rc.1 without flashing. Hardware acceptance of rc.2 remains pending. [Regional coverage, artist credits and troubleshooting](ASSETS.md)

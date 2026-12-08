@@ -40,6 +40,7 @@ jobs:
           python3 -m venv build/venv
           build/venv/bin/pip install playwright==1.56.0
           build/venv/bin/python installer/test-page.py
+          build/venv/bin/python installer/test-art.py
           cd build/site
           sha256sum -c SHA256SUMS.txt
           echo "sums=$(sha256sum SHA256SUMS.txt | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -69,6 +70,7 @@ jobs:
           for attempt in {1..18}; do
             if curl -fsS "$base/SHA256SUMS.txt$query" -o sums && echo "$SUMS  sums" | sha256sum -c; then
               while read -r hash path; do
+                mkdir -p "$(dirname "$path")"
                 curl -fsS --retry 3 "$base/$path$query" -o "$path"
               done < sums
               sha256sum -c sums
@@ -96,3 +98,5 @@ jobs:
           python -m pip install playwright==1.56.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python installer/test-page.py --live --channel ${{ matrix.channel }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python installer/test-art.py --live --channel ${{ matrix.channel }}
