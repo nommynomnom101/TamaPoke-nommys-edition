@@ -219,10 +219,7 @@ static const Trainer TRAINERS_KALOS[TRAINER_COUNT] = {
 // the game's own difficulty order. That leaves Hala, Olivia, Acerola and Kahili
 // free to be the real Sun/Moon Elite Four, with no trainer appearing twice.
 //
-// Alola has no badge art anywhere (SteGriff stops at Unova; the Kalos sheet is
-// one artist's). BADGE_REGIONS stays 6 while GYM_REGIONS becomes 7, and
-// badgeArtFor() returns nullptr for Alola so the win screen and player card draw
-// the plain type-coloured medal instead of borrowing another region's badges.
+// This edition uses eight original trial medals in the same ladder order.
 static const Trainer TRAINERS_ALOLA[TRAINER_COUNT] = {
   { "ILIMA",    "MELEMELE",  T_NORMAL,   2, { {734,10},{731,11} } },
   { "LANA",     "AKALA",     T_WATER,    2, { {746,18},{752,20} } },

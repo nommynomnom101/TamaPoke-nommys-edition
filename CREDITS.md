@@ -23,12 +23,11 @@
   The gym-team verifier refers to pret's Crystal, Emerald and Platinum data.
   See [provenance and notices](docs/LICENSING.md).
 
-Original preview geometry, synthetic fixtures and short tone events were generated
-for this candidate by `tools/generate_preview_assets.py`, under the MIT terms in
-LICENSE. They do not reproduce the removed game art or music.
+## Embedded and optional art
 
-Historical material excluded: pret/pokered avatars and music (Nintendo/Game Freak/
-Creatures), PMD SpriteCollab packs, SteGriff badge derivatives (Stephen Griffiths),
-Kalos badge source, unknown-provenance battle backgrounds and old screenshots.
-These acknowledgments do not assert permission to redistribute those materials.
-See docs/LICENSING.md for revision evidence and outstanding obligations.
+- Stephen Griffiths (SteGriff), 2011. **Pokémon Badges**, vector redraws traced from Bulbapedia. This release restores the first 40 upstream indexed adaptations with palette and scale changes. The Creative Commons attribution license covers Griffiths’ contribution. Rights in the game’s badge designs remain with their respective owners. [Original vectors and notice](https://github.com/SteGriff/pokemon-badges) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- The nine hand-drawn starter arrays come from TamaPoke's upstream drawing pipeline. The original MIT notice applies within the contributors’ rights. [Drawing source](https://github.com/DylanPDao/TamaPoke/blob/7555af981e2956642d5b415af65c7144e91c9e2f/tools/sprites.py)
+- New illustrated landscapes (AI-assisted), eight traveler portraits and eight Kalos medals and eight Alola trial medals were prepared for this edition. The bundled tones and synthetic test fixtures were created for the public source release.
+- PMD Sprite Collaboration artists supply the optional source sheets. Each converted file and its associated thumbnail credits its named contributors under the terms in the pinned catalog. Retain these credits with shared conversions. [Per-file credits](https://nommynomnom101.github.io/TamaPoke-nommys-edition/catalog/credits.txt) · [Contributors’ terms](https://github.com/PMDCollab/SpriteCollab/tree/81c126715dbf8e333ed940113c223f4fa1b88921/license_history)
+
+Extracted trainer art and music, the old Kalos sheet and backgrounds with unresolved provenance are excluded. Pokémon and associated character designs belong to their respective owners.
