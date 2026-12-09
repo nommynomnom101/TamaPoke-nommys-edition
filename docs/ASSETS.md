@@ -2,9 +2,9 @@
 
 Hybrid embeds twelve 240 × 112 battle scenes, eight 16 × 16 traveler avatars, seven sets of eight 32 × 32 badges and the nine upstream hand-drawn starter sprites. The original small icons and egg patterns remain in the firmware. The game uses a built-in or text fallback for other species when card art is absent. Hybrid requires a writable FAT32 card for gameplay.
 
-| Embedded asset | rc.2 treatment |
+| Embedded asset | Firmware artwork |
 | --- | --- |
-| Backgrounds | New illustrated meadow, beach, forest, volcano, mountain and snow scenes with day and night palettes. The earlier landscape photographs or paintings had no traced source license. |
+| Backgrounds | Original retro pixel-art illustrations of meadow, beach, forest, volcano, mountain and snow. Each biome uses a matching day and night pair. |
 | Gym badges | Restored the first five regions’ indexed adaptations of Stephen Griffiths’ badge vectors. Eight new Kalos medal designs replace the uncertain original sheet. Eight original Alola trial medals follow the existing captains and kahunas in order. |
 | Avatars | Eight new pixel-art travelers occupy the original selection indices. The earlier avatars were extracted from game graphics. |
 | Starters | Restored the nine starter poses from the MIT-licensed upstream drawing tables. Species indices, stats, avatars’ saved indices and badge bits retain their original meanings. |

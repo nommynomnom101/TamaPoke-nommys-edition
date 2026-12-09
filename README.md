@@ -10,7 +10,7 @@ There is no verified save-preserving update. [How it works and what was tested](
 
 Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles, take it exploring, and build a Collection that survives a reboot. This free, unofficial modification builds on Quique Tortosa’s TamaPoke, Dylan Dao’s expanded gameplay fork, and selected features from Squithy’s TamaPokeLAN. [Credits](CREDITS.md)
 
-**Source version `3.12-community-rc.2`. Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** This release has passed automated checks. Physical board and upgrade acceptance are still pending.
+**Source version `3.12-community-rc.3`. Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** This release has passed automated checks. Physical board and upgrade acceptance are still pending.
 
 ![The gameplay screen rendered by the emulator using built-in fallback art](docs/screens/gameplay.png)
 
@@ -51,7 +51,7 @@ Flashing can erase Pokémon and player progress. Keep verified paired backups be
 
 ## Optional sprites
 
-Open **Install Pokémon sprites** on the same installer. Boot the game on a writable FAT32 card, connect, choose a region and install. The browser converts credited source sheets and verifies each uploaded file on the card. Regional downloads currently cover 342 normal sprites, 312 shinies and 342 thumbnails across all seven regions. You can also import compatible art for any of the 809 species or download a regional ZIP for manual SD copy. USB artwork transfer requires rc.2. Players on rc.1 can use manual copy without a firmware update. [Artwork and regional coverage](docs/ASSETS.md)
+Open **Install Pokémon sprites** on the same installer. Boot the game on a writable FAT32 card, connect, choose a region and install. The browser converts credited source sheets and verifies each uploaded file on the card. Regional downloads currently cover 342 normal sprites, 312 shinies and 342 thumbnails across all seven regions. You can also import compatible art for any of the 809 species or download a regional ZIP for manual SD copy. USB artwork transfer requires rc.2 or later. Players on rc.1 can use manual copy without a firmware update. [Artwork and regional coverage](docs/ASSETS.md)
 
 ## Validation
 

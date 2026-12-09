@@ -11,7 +11,7 @@ from pathlib import Path
 BUILD = Path("build/hybrid-rc-final-esp32")
 SITE = Path("build/site")
 SRC = Path("installer")
-VERSION = "3.12-community-rc.2"
+VERSION = "3.12-community-rc.3"
 FQBN = "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB"
 # Reviewed limits. Take addresses and filenames from flash_args, reject drift.
 PROFILE = [

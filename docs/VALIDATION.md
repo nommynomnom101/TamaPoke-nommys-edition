@@ -1,5 +1,11 @@
 # Validation
 
+## 3.12-community-rc.3
+
+The supplied atlas and all twelve RGB565 tiles were verified against the generated firmware tables. The Hybrid emulator rendered each biome by day and night. The night beach capture shows the new backgrounds in the existing battle layout. The Legacy, Authority Preview, Standard Hybrid and Personal Hybrid suites passed, including production artwork transfer in both Hybrid modes. [Battle capture](ASSETS.md)
+
+The rc.2 rollback reference is commit `44d31afab2329ac95fe7e1698994286d66819a23`. Its published Hybrid application image was 1,882,848 bytes with SHA-256 `112af82737c1a15f61d081f398c0184186f0f8946366949c9858c86d88612791`. Physical installation and upgrade validation for rc.3 remain pending.
+
 ## 3.12-community-rc.2
 
 The Hybrid emulator renders twelve scenes with synthetic state, including the illustrated battle screen and the earned Alola medals. The storage harness runs the production artwork commands against a disposable filesystem. It exercises creation of a missing mons directory, CRC and byte-count failures, stale replacement, short transfer, failed FAT rename, recovery of the previous file, path restrictions, free space and backup locking. The browser checks cover source and packed hashes, complete regional transfer, manual ZIPs, card verification, retry and thumbnail merging. Each release workflow checks its published files and simulates USB on Chrome and Edge. [Installer checks](../.github/workflows/installer.yml) · [Emulator captures](ASSETS.md)

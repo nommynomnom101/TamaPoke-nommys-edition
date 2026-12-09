@@ -55,15 +55,15 @@ static bool freshStartReleaseRequired = false;
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 #if TAMAPOKE_PERSONAL_TEST
-#define FW_VERSION "3.12-community-rc.2-personal"
+#define FW_VERSION "3.12-community-rc.3-personal"
 #else
-#define FW_VERSION "3.12-community-rc.2"
+#define FW_VERSION "3.12-community-rc.3"
 #endif
 #else
 #if TAMAPOKE_AUTHORITY_BOOT
-#define FW_VERSION "3.12-community-rc.2-authority"
+#define FW_VERSION "3.12-community-rc.3-authority"
 #else
-#define FW_VERSION "3.12-community-rc.2-legacy"
+#define FW_VERSION "3.12-community-rc.3-legacy"
 #endif
 #endif
 

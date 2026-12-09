@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.12-community-rc.3
+
+Replaced the 12 embedded battle backgrounds with original retro pixel-art day/night scenes. Meadow, beach, forest, volcano, mountain and snow each have matching day and night artwork. Pokémon sprite downloads remain separate and optional. No gameplay or storage mechanics were intentionally changed.
+
 ## 3.12-community-rc.1 — TamaPoke nommys edition source publication
 
 - Make regional selection and Explore available in Hybrid with no optional
