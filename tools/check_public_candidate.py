@@ -5,6 +5,7 @@ import subprocess
 import sys
 import argparse
 import struct
+import os
 
 ROOT=Path(__file__).resolve().parents[1]
 PATTERNS={
@@ -14,6 +15,15 @@ PATTERNS={
  'private-ip': rb'\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b',
 }
 def public_files():
+    if not (ROOT / '.git').exists():
+        # Source ZIPs have no index. Walk their distributable tree while
+        # pruning the documented ignored output and personal directories.
+        for directory, dirs, files in os.walk(ROOT):
+            dirs[:] = [d for d in dirs if d not in
+                       {'.git','build','dist','backups','local-only','__pycache__'}]
+            for name in files:
+                yield Path(directory) / name
+        return
     names = subprocess.check_output(
         ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT)
     for name in set(names.decode('utf-8').split('\0')) - {''}:
