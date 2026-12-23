@@ -1,6 +1,7 @@
 """Package only the four Hybrid images. Run from a clean public checkout."""
 import hashlib
 import json
+import os
 import re
 import shutil
 import struct
@@ -74,7 +75,12 @@ def verify():
     flags = ("compiler.cpp.extra_flags=-DTAMAPOKE_AUTHORITY_BOOT=1 -DTAMAPOKE_AUTHORITY_GAMEPLAY=1 "
              "-DTAMAPOKE_ESP32_HYBRID_WRITES=1 -fstack-usage,compiler.c.elf.extra_flags=-Wl,"
              + ",".join("--wrap=" + w for w in wrappers))
-    check(opts["fqbn"] == FQBN and opts["customBuildProperties"] == flags
+    profile = os.environ.get("USERPROFILE" if os.name == "nt" else "HOME")
+    check(profile, "Local profile required to verify the compiler path map")
+    path_map = f'"-ffile-prefix-map={profile}=/build-profile"'
+    actual_flags = flags.replace(",compiler.c.elf.extra_flags=", f" {path_map},compiler.c.elf.extra_flags=")
+    actual_flags += f",compiler.c.extra_flags={path_map}"
+    check(opts["fqbn"] == FQBN and opts["customBuildProperties"] == actual_flags
           and "3.3.12" in opts["hardwareFolders"], "Not the reviewed Hybrid profile")
     symbols = (BUILD / "TamaPoke.ino.map").read_text(encoding="utf-8")
     for w in wrappers:
@@ -88,6 +94,8 @@ def verify():
         check((offset, name) == (expected, filename), "Unexpected image or offset")
         data = (BUILD / name).read_bytes()
         check(0 < len(data) <= limit-offset and len(data) % 4 == 0, "Image out of bounds")
+        check(not re.search(rb"(?i)[a-z]:[\\/]users[\\/]|/(?:users|home)/[^/\x00]+/", data),
+              "Local user path in firmware")
         if offset == 0x8000:
             partitions(data)
         elif offset == 0xe000:
@@ -164,7 +172,6 @@ def publish(revision, parts, flags):
     SITE.mkdir()
     for p in parts:
         data = (BUILD / p["path"]).read_bytes()
-        check(not re.search(rb"(?i)[a-z]:[\\/]users[\\/]", data), "Local user path in firmware")
         check(sha(data) == p["sha256"], "Image changed during packaging")
         p["path"] = p["sha256"][:16] + "-" + p["path"]
         (SITE / p["path"]).write_bytes(data)
@@ -173,6 +180,7 @@ def publish(revision, parts, flags):
                     builds=[dict(chipFamily="ESP32-S3", parts=[
                         dict(path=p["path"], offset=p["offset"]) for p in parts])])
     metadata = dict(version=VERSION, revision=revision, mode="Hybrid", fqbn=FQBN, flags=flags,
+                    pathRemapping="C/C++ -ffile-prefix-map=<local-profile>=/build-profile",
                     flash_args=(BUILD / "flash_args").read_text(), images=parts,
                     partitions=[dict(name=n,offset=o,size=z) for n,_,_,o,z in LAYOUT])
     for name, obj in [("manifest", manifest), ("build", metadata)]:

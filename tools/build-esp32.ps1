@@ -34,6 +34,20 @@ switch ($Mode) {
   }
 }
 
+# GCC can embed absolute __FILE__ strings from the Arduino core and third
+# party libraries in the application. Remap the local profile for both C and
+# C++ compilation. These machine-specific flags belong only in build metadata.
+$profilePath = if ([IO.Path]::DirectorySeparatorChar -eq '\') { $env:USERPROFILE } else { $env:HOME }
+if (!$profilePath) { throw 'Cannot identify a local profile path for firmware path remapping' }
+$pathMap = '"-ffile-prefix-map=' + $profilePath + '=/build-profile"'
+$cppIndex = -1
+for ($i = 0; $i -lt $flags.Count; ++$i) {
+  if ($flags[$i].StartsWith('compiler.cpp.extra_flags=')) { $cppIndex = $i; break }
+}
+if ($cppIndex -ge 0) { $flags[$cppIndex] += ' ' + $pathMap }
+else { $flags += @('--build-property', "compiler.cpp.extra_flags=$pathMap") }
+$flags += @('--build-property', "compiler.c.extra_flags=$pathMap")
+
 if ($BuildDirectory) {
   $outputPath=[IO.Path]::GetFullPath((Join-Path $root $BuildDirectory))
   $buildPrefix=$build+[IO.Path]::DirectorySeparatorChar

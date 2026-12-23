@@ -44,5 +44,5 @@ sprite inputs automatically; it does not need bundled artwork. Optional SDL smok
 testing requires the SDL2 VC SDK via `--sdl-sdk`. The inherited Unix runner remains
 available, but is not the validated portable preview path yet.
 
-Generated outputs may embed local paths; never distribute the build directory.
+The build helper remaps the local profile path in C and C++ compiler diagnostics. The browser packager verifies this flag and rejects personal paths in the firmware images. Build metadata and debug output may still contain machine-specific paths. Distribute only the verified installer artifacts, and keep the build directory private.
 Reproducible asset generation is checked; byte-identical firmware builds are not claimed.
