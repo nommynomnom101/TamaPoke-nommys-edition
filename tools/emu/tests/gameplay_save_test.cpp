@@ -1380,7 +1380,7 @@ static void battleEconomyRegression() {
   check(gameplayPersistence.playerEconomy().wallet==before.wallet+12,
         "wild reward survives verified reboot");
 
-  pet.ageMinutes=MINUTES_PER_LEVEL-1; pet.battleExp=0; pet.lastTick=nowMs;
+  pet.ageMinutes=MINUTES_PER_LEVEL-1; pet.battleExp=0;
   startWildBattle(10,7);
   const auto damage=uint16_t(3);
   btlYou.hp=btlYou.maxHp-damage;
