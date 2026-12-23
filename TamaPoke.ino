@@ -5650,10 +5650,12 @@ void renderBattle() {
       gfx->setTextSize(1);
       gfx->setCursor(x + 10, y + 10);
       char name[28];
-      snprintf(name, sizeof(name), "%s Lv.%u", m.name, m.level);
+      const bool capped = btlTrainer >= 0 && btlSquadLevel[i] != m.level;
+      snprintf(name, sizeof(name), "%s Lv.%u", m.name, capped ? btlSquadLevel[i] : m.level);
       gfx->print(name);
-      char hp[20];
-      snprintf(hp, sizeof(hp), "%u/%u", m.hp, m.maxHp);
+      char hp[28];
+      if (capped) snprintf(hp, sizeof(hp), "%u/%u Gym cap %u", m.hp, m.maxHp, m.level);
+      else snprintf(hp, sizeof(hp), "%u/%u", m.hp, m.maxHp);
       gfx->setCursor(x + 10, y + 28);
       gfx->print(hp);
     }
