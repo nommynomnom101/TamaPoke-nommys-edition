@@ -7,6 +7,7 @@ import argparse
 import binascii
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import struct
@@ -263,7 +264,9 @@ def update(args, manifest, flash, old, new, selection):
         receipt = args.backup.parent / (args.backup.name + "-update.json")
         result = {**selection, "source": old["version"], "target": new["version"],
                   "sourceSha256": sha(old["data"]), "targetSha256": sha(new["data"]),
-                  "backupSha256": sha(flash), "verified": False}
+                  "backupSha256": sha(flash),
+                  "pairedManifestSha256": sha(json.dumps(manifest, sort_keys=True).encode()),
+                  "verified": False}
         recovering = getattr(args, "recover_partial", False)
         if recovering:
             require(read_json(receipt) == result, "Recovery receipt does not identify this exact backup and target")
@@ -273,6 +276,8 @@ def update(args, manifest, flash, old, new, selection):
             require(current == flash, "Live flash has changed since the paired capture")
             with receipt.open("x", encoding="utf-8") as out:
                 json.dump(result, out, indent=2)
+                out.flush()
+                os.fsync(out.fileno())
         image = temp / "application.bin"
         image.write_bytes(new["data"])
         if not recovering or current[offset:offset+len(new["data"])] != new["data"]:
@@ -282,7 +287,12 @@ def update(args, manifest, flash, old, new, selection):
                 and after[:offset] == flash[:offset] and after[end:] == flash[end:],
                 "POST-WRITE VERIFICATION FAILED; keep board in download mode")
         result["verified"] = True
-        receipt.write_text(json.dumps(result, indent=2), encoding="utf-8")
+        replacement = temp / "verified-receipt.json"
+        with replacement.open("x", encoding="utf-8") as out:
+            json.dump(result, out, indent=2)
+            out.flush()
+            os.fsync(out.fileno())
+        replacement.replace(receipt)
         print("Application readback and every byte outside the selected slot verified. "
               "Device remains in download mode; runtime and SD freshness require controlled validation.")
 
