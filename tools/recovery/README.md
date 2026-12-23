@@ -46,7 +46,13 @@ Do not import these files onto a live device during diagnosis.
 Retain the exact trusted original Arduino output directory for the installed
 release and the verified target build directory, including the application,
 partition table, bootloader, build.options.json and map. A rebuild can differ
-from the installed image. The updater admits reviewed stabilization-1, stabilization-5 and
+from the installed image. For a browser-installed Standard source, a trusted
+retained installer directory (its build.json and all four hash-named images,
+verified against the original release checksums) is also supported. The
+installer's build metadata attests to the linked safeguards, while the raw
+source bytes are compared exactly to the selected application in the backup.
+The target must be a local verified Arduino output with linked-symbol evidence.
+The updater admits reviewed stabilization-1, stabilization-5 and
 community rc.3 or rc.4 Hybrid/Personal source versions, with rc.4 as the target.
 It refuses cross-profile conversion, uncommitted or mismatched saves, divergent
 bootloaders, unknown OTA selection, and changed partition tables. An earlier

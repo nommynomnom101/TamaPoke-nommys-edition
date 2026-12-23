@@ -58,7 +58,7 @@ def exercise(args, directory):
                    check=True, stdout=subprocess.DEVNULL)
     (backup / "cold.tkps").rename(backup / "nvs-save.bin")
     (backup / "sd").rename(backup / "sdcard")
-    source = firmware(args.source)
+    source = firmware(args.source, allow_package=True)
     target = firmware(args.target)
     # Synthetic flash layout. Real NVS is represented by the separate real
     # native TKPS fixture; the simulated flash bytes are not an NVS dump.

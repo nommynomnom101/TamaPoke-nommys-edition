@@ -153,24 +153,46 @@ def verify_backup(root):
     return manifest, flash
 
 
-def firmware(directory):
-    """Use original Arduino build artifacts, including the actual build flags."""
-    opts = read_json(directory / "build.options.json")
-    flags = opts["customBuildProperties"]
-    require(opts["fqbn"] == FQBN and "3.3.12" in opts["hardwareFolders"],
-            "Unsupported hardware/core profile")
+def firmware(directory, allow_package=False):
+    """Read original Arduino artifacts or a trusted, retained Standard installer."""
+    prefix = directory / "TamaPoke.ino"
+    wrappers = ("esp_partition_write", "esp_partition_write_raw", "esp_partition_erase_range")
+    packaged = allow_package and not (directory / "build.options.json").exists()
+    if packaged:
+        release = read_json(directory / "build.json")
+        require(release["fqbn"] == FQBN and release["mode"] == "Hybrid" and
+                re.fullmatch(r"[0-9a-f]{40}", release["revision"]), "Unsupported installer source")
+        flags = release["flags"]
+        images = {}
+        for entry in release["images"]:
+            name = entry["path"]
+            require(re.fullmatch(r"[0-9a-f]{16}-(?:TamaPoke\.ino(?:\.bootloader|\.partitions)?|boot_app0)\.bin", name)
+                    and name[:16] == entry["sha256"][:16] and entry["offset"] not in images,
+                    "Invalid installer image inventory")
+            images[entry["offset"]] = (name[17:], check_entry(directory / name, entry))
+        require({offset: item[0] for offset, item in images.items()} ==
+                {0: "TamaPoke.ino.bootloader.bin", PARTITIONS: "TamaPoke.ino.partitions.bin",
+                 OTA: "boot_app0.bin", 0x10000: "TamaPoke.ino.bin"},
+                "Installer source layout differs")
+        boot, table, data = (images[offset][1] for offset in (0, PARTITIONS, 0x10000))
+        require(sha(images[OTA][1]) == "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0",
+                "Unknown installer OTA initializer")
+    else:
+        opts = read_json(directory / "build.options.json")
+        flags = opts["customBuildProperties"]
+        require(opts["fqbn"] == FQBN and "3.3.12" in opts["hardwareFolders"],
+                "Unsupported hardware/core profile")
+        data = regular(Path(str(prefix) + ".bin"))
+        table = regular(Path(str(prefix) + ".partitions.bin"))
+        boot = regular(Path(str(prefix) + ".bootloader.bin"))
+        symbols = (directory / "TamaPoke.ino.map").read_text(encoding="utf-8")
+        require(all(re.search(r"0x[0-9a-f]+\s+__wrap_" + name + r"\s", symbols) for name in wrappers),
+                "Partition safeguards missing from linked image")
     require(all(flag in flags.replace("compiler.cpp.extra_flags=", "").replace(",", " ").split() for flag in
                 ("-DTAMAPOKE_AUTHORITY_BOOT=1", "-DTAMAPOKE_AUTHORITY_GAMEPLAY=1",
                  "-DTAMAPOKE_ESP32_HYBRID_WRITES=1")), "Hybrid flags missing")
-    wrappers = ("esp_partition_write", "esp_partition_write_raw", "esp_partition_erase_range")
     require(all("--wrap=" + name in flags for name in wrappers),
             "Missing partition write safeguards")
-    symbols = (directory / "TamaPoke.ino.map").read_text(encoding="utf-8")
-    require(all(re.search(r"0x[0-9a-f]+\s+__wrap_" + name + r"\s", symbols) for name in wrappers),
-            "Partition safeguards missing from linked image")
-    prefix = directory / "TamaPoke.ino"
-    app = Path(str(prefix) + ".bin")
-    data = regular(app)
     require(len(data) <= 0x300000 and verify_image(data) == len(data)
             and data[2:4] == b"\x02\x4f" and data[14] == 0
             and struct.unpack_from("<HH", data, 15) == (0, 0xffff),
@@ -180,8 +202,8 @@ def firmware(directory):
     version = versions[0]
     mode = VERSIONS[version]
     require(("-DTAMAPOKE_PERSONAL_TEST=1" in flags) == (mode == "Personal"), "Build mode mismatch")
-    table = regular(Path(str(prefix) + ".partitions.bin"))
-    boot = regular(Path(str(prefix) + ".bootloader.bin"))
+    if packaged:
+        require(release["version"] == version and mode == "Hybrid", "Installer version mismatch")
     # Review the entire six-entry partition table including MD5 and flags.
     layout = [("nvs", 1, 2, 0x9000, 0x5000), ("otadata", 1, 0, 0xe000, 0x2000),
               ("app0", 0, 16, 0x10000, 0x300000), ("app1", 0, 17, 0x310000, 0x300000),
@@ -191,12 +213,12 @@ def firmware(directory):
     require(table == (rows + b"\xeb\xeb" + b"\xff"*14 + hashlib.md5(rows).digest()).ljust(3072, b"\xff"),
             "Unsupported partition table")
     require(verify_image(boot) == len(boot), "Invalid bootloader")
-    return dict(app=app, data=data, table=table, boot=boot, version=version, mode=mode)
+    return dict(data=data, table=table, boot=boot, version=version, mode=mode)
 
 
 def plan(backup, source, target, inspector):
     manifest, flash = verify_backup(backup)
-    old, new = firmware(source), firmware(target)
+    old, new = firmware(source, allow_package=True), firmware(target)
     require(old["mode"] == new["mode"], "Standard/Personal conversion is not an update")
     # This is a forward update into the reviewed consolidation candidate only.
     # A rollback after gameplay requires separate save-schema verification.
