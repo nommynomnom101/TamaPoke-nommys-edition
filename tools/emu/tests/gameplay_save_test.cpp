@@ -1414,7 +1414,7 @@ static void exploreGameplay() {
   onTap(351, 147);  // Hoenn, even on an SD card without /mons.
   onTap(233, 324);
   int16_t evolutions[EEVEE_EVO_COUNT];
-  check(!battleOpen && !sdInstalledRegionArt && !fs::exists(fixture.card / "mons") &&
+  check(!battleOpen && !sdSpeciesArtwork(1) && !fs::exists(fixture.card / "mons") &&
         pet.isEgg() && pet.eggPeek() == egg.eggTarget && pet.eggIsShiny() == egg.eggShiny &&
         nvs() == beforeArt && pet.eeveeOptions(evolutions) == EEVEE_EVO_COUNT,
         "empty art card preserves the waiting egg and offers every Eevee branch");
@@ -1493,9 +1493,29 @@ static void exploreGameplay() {
   writeSpriteFixture(fixture.card, sdRegionProbe(1, 0));
   const auto beforeScan = nvs();
   sdScanRegionArt(false);
-  check(sdInstalledRegionArt == (1u << 2) && sdSpeciesArtwork(sdRegionProbe(2, 1)) &&
+  check(sdSpeciesArtwork(sdRegionProbe(2, 1)) && sdSpeciesArtwork(sdRegionProbe(1, 0)) && !sdSpeciesArtwork(sdRegionProbe(1, 1)) &&
         regionAvailable(1) && nvs() == beforeScan,
         "complete and partial packs are detected without locking regions or writing saves");
+  // The formerly missed partial catalogs: Hoenn, Sinnoh, Kalos and Alola.
+  // Pick a single eligible evolved sprite in each, not a completeness probe.
+  for (uint8_t r : {2, 3, 5, 6}) {
+    int16_t installed = REGIONS[r].lo;
+    while (DEX_TBL[installed].rarity != R_EVO) ++installed;
+    need(installed <= REGIONS[r].hi);
+    writeSpriteFixture(fixture.card, installed);
+    const auto selected = pet.rollInRegion(r, R_EVO, sdSpeciesArtwork);
+    check(regionOfDex(selected) == r && DEX_TBL[selected].rarity == R_EVO &&
+          sdSpeciesArtwork(selected), "partial catalog prefers valid art within the evolved tier");
+    char name[16];
+    snprintf(name, sizeof(name), "p%03d.bin", installed);
+    std::ofstream truncated(fixture.card / "mons" / name, std::ios::binary | std::ios::trunc);
+    truncated << "TPK2";
+    truncated.close();
+    check(!sdSpeciesArtwork(installed) &&
+          DEX_TBL[pet.rollInRegion(r, R_EVO, sdSpeciesArtwork)].rarity == R_EVO,
+          "corrupt artwork is ignored without downgrading the tier");
+  }
+  check(nvs() == beforeScan, "partial and corrupt art inspection leaves NVS untouched");
   PokemonSnapshot mismatch = caught;
   mismatch.id ^= 0x90000000UL;
   uint8_t snapshot[POKEMON_SNAPSHOT_BYTES];
@@ -2030,7 +2050,7 @@ static int coldProcess(const char *mode) {
     return failures != 0;
   }
   if (!strncmp(mode, "--cold-produce", 14)) {
-    if (!strcmp(mode, "--cold-produce-matched"))
+    if (!strcmp(mode, "--cold-produce-matched") || !strcmp(mode, "--cold-produce-box"))
       need(gameplayPersistence.begin(pet, MATCHED, rtcReadVerifiedEpoch));
     setup();
 #if TAMAPOKE_PERSONAL_TEST
@@ -2058,6 +2078,10 @@ static int coldProcess(const char *mode) {
     need(gameplayPersistence.editStorage(OwnershipOperation::Deposit, 0).committed());
     need(gameplayPersistence.editStorage(OwnershipOperation::Withdraw, 0, id).committed());
     need(gameplayPersistence.activate(id, 0).committed());
+    if (!strcmp(mode, "--cold-produce-box")) {
+      need(gameplayPersistence.editStorage(OwnershipOperation::Deposit, 0).committed());
+      need(logicalCollectionCount() == 1);
+    }
     gameplayPersistence.recordSteps(250);
     gameplayPersistence.recordSteps(250);
     need(gameplayPersistence.buyItem(IT_POTION));
@@ -2565,7 +2589,7 @@ static void powerRegression() {
 
 int main(int argc, char **argv) {
   setvbuf(stdout, nullptr, _IONBF, 0);
-  if (argc == 4 && !strcmp(argv[1], "--inspect-pmeta")) {
+  if (argc == 4 && (!strcmp(argv[1], "--inspect-pmeta") || !strcmp(argv[1], "--validate-pair"))) {
     // Only the in-memory NVS emulator receives the export. Never replay,
     // beginNormal, Party::begin, SD initialization, or write to the supplied tree.
     std::ifstream input(argv[2], std::ios::binary);
@@ -2587,7 +2611,15 @@ int main(int argc, char **argv) {
     const bool unchanged = nvs() == before && !nvsFaults().writeAttempts &&
       !nvsFaults().blobWriteAttempts && !nvsFaults().writeOpens && !SimSd::writeAttempts;
     printf("OFFLINE READ ONLY: zero-write-verification=%s\n", unchanged ? "PASS" : "FAIL");
-    return unchanged ? 0 : 3;
+    if (!unchanged) return 3;
+    if (!strcmp(argv[1], "--validate-pair")) {
+      const bool ready = sd == COLLECTION_OK && authority.status == SaveAuthorityStatus::Committed &&
+                         ownership.committed();
+      printf("OFFLINE PAIR ADMISSION=%s mode=%s\n", ready ? "PASS" : "FAIL",
+             TAMAPOKE_PERSONAL_TEST ? "Personal" : "Hybrid");
+      return ready ? 0 : 4;
+    }
+    return 0;
   }
   if (argc == 2 && (!strcmp(argv[1], "--legacy-fresh-touch") || !strcmp(argv[1], "--mismatch-fresh-touch")))
     return recoveryTouch(argv[1]);

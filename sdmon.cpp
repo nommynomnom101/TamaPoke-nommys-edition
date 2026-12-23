@@ -11,9 +11,6 @@
 bool sdReady = false;
 bool sdDirty = false;
 bool sdArtDirty = false;
-#if TAMAPOKE_AUTHORITY_GAMEPLAY
-uint16_t sdInstalledRegionArt = 0;
-#endif
 bool sdBackupActive = false;
 static bool artSession = false;
 static uint32_t sdBackupLastMs = 0;
@@ -115,53 +112,8 @@ bool PmdMon::load(int16_t dexNum, bool shiny) {
   }
   f.close();
 
-  dex = dexNum;                  // what is actually in here, for the tests
-  uint8_t nActs = blob[4];
-  memcpy(&palCount, blob + 5, 2);
-  if (palCount > 256 || (uint32_t)7 + palCount * 2 > size) { unload(); return false; }
-  memcpy(pal, blob + 7, palCount * 2);
+  if (!decode(dexNum, size)) return false;
 
-  const uint8_t *p = blob + 7 + palCount * 2;
-  const uint8_t *end = blob + size;
-  if (!nActs || nActs > PMD_NACTS || !palCount) { unload(); return false; }
-  for (uint8_t i = 0; i < nActs; i++) {
-    if (end-p < 4) { unload(); return false; }
-    uint8_t id = p[0], w = p[1], h = p[2], nf = p[3];
-    p += 4;
-    if (id >= PMD_NACTS || acts[id].frames || nf > 24) { unload(); return false; }
-    // valida que ms[] y los datos del frame caben en el blob (archivo truncado)
-    uint32_t bytes = (uint32_t)nf * 2 + (uint32_t)w * h * nf;
-    if (w == 0 || h == 0 || nf == 0 || bytes > (uint32_t)(end-p)) { unload(); return false; }
-    PmdAct &a = acts[id];
-    a.w = w;
-    a.h = h;
-    a.frames = nf;
-    for (uint8_t k = 0; k < nf; k++) {
-      a.ms[k] = p[0] | (p[1] << 8);
-      p += 2;
-    }
-    if (!pmdActTimed(a)) { unload(); return false; }
-    for (uint32_t j=0; j<(uint32_t)w*h*nf; ++j) {
-      if (p[j]!=255 && p[j]>=palCount) { unload(); return false; }
-    }
-    a.data = p;
-    p += (uint32_t)w * h * nf;
-    // fila mas baja con contenido en cualquier frame: anclar por los pies
-    uint8_t base = 1;
-    for (uint8_t f = 0; f < nf; f++) {
-      const uint8_t *fr = a.data + (uint32_t)f * w * h;
-      for (int r = h - 1; r >= 0; r--) {
-        bool any = false;
-        for (int c = 0; c < w && !any; c++)
-          if (fr[r * w + c] != 0xFF) any = true;
-        if (any) { if (r + 1 > base) base = r + 1; break; }
-      }
-    }
-    a.base = base;
-  }
-  if (p != end || !acts[PMD_IDLE].frames) { unload(); return false; }
-  loaded = true;
-  Serial.printf("cargado %s (%u KB)\n", path, size / 1024);
   return true;
 }
 
@@ -199,30 +151,22 @@ bool SdThumbs::load() {
   return true;
 }
 
-// Which regions actually have their sprite pack on the card.
-//
-// Three probes per region, not one: the realistic failure is a half-finished
-// copy of a 100 MB pack, and a single probe would call that region present.
-// Start, middle and end, so a copy that stopped partway fails the check.
-//
-// Legacy uses the scan for region selection. Hybrid uses it to prefer
-// installed artwork for Explore encounters, with fallbacks in every region.
+// Hybrid checks actual decodable artwork for the selected rarity.
+// Legacy retains its historical regional availability scan.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 bool sdSpeciesArtwork(int16_t dex) {
   if (!sdReady || dex < 1 || dex > DEX_COUNT) return false;
-  char path[24];
-  snprintf(path, sizeof(path), "/mons/p%03u.bin", static_cast<unsigned>(dex));
-  File sprite = openArt(path);
-  uint8_t header[7];
-  return sprite && !sprite.isDirectory() && sprite.read(header, sizeof(header)) == sizeof(header) &&
-         sdPmdHeader(header, sprite.size());
+  PmdMon candidate;
+  const bool ok = candidate.load(dex);
+  candidate.unload();
+  return ok;
 }
 #endif
 
 void sdScanRegionArt(bool verbose) {
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  sdInstalledRegionArt = sdReady ? sdPmdRegionMask(sdSpeciesArtwork) : 0;
-  if (verbose) Serial.printf("Installed Explore art mask: %04x\n", sdInstalledRegionArt);
+  // Hybrid checks the chosen tier on demand instead of requiring a complete pack.
+  if (verbose) Serial.println("Optional artwork checked per species");
 #else
   if (!sdReady) return;                 // no card: leave every region enabled
   uint16_t mask = 0;
@@ -296,7 +240,7 @@ bool SdMon::load(int16_t dexNum, bool shiny) {
   frames = header[2];
   frameMs = header[3];
   // acota dimensiones: evita size desbordado o absurdo con archivo corrupto
-  if (f.read((uint8_t *)&palCount, 2) != 2 || palCount > 256 ||
+  if (f.read((uint8_t *)&palCount, 2) != 2 || !palCount || palCount > 256 ||
       w == 0 || w > 256 || h == 0 || h > 256 || frames == 0 || frames > 64) {
     f.close();
     return false;
@@ -307,6 +251,7 @@ bool SdMon::load(int16_t dexNum, bool shiny) {
   }
 
   uint32_t size = (uint32_t)w * h * frames;
+  if (f.size() != 14u + 2u * palCount + size) { f.close(); return false; }
   data = (uint8_t *)ps_malloc(size);
   if (!data) {
     Serial.println("sin PSRAM para el sprite");
@@ -320,6 +265,8 @@ bool SdMon::load(int16_t dexNum, bool shiny) {
     unload();
     return false;
   }
+
+  if (!spritePixelsValid(data, size, palCount)) { unload(); return false; }
 
   // zoom entero para que el bicho mida ~200 px de alto en pantalla
   scale = 200 / h;

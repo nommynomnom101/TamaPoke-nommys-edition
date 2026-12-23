@@ -33,27 +33,15 @@ bool sdDirty = false;
 // symbols are referenced from loop(), so they have to exist to link.
 bool sdArtDirty = false;
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-uint16_t sdInstalledRegionArt = 0;
 bool sdSpeciesArtwork(int16_t dex) {
   if (!sdReady || dex < 1 || dex > DEX_COUNT) return false;
-  char path[24];
-  snprintf(path, sizeof(path), "/mons/p%03u.bin", static_cast<unsigned>(dex));
-  File sprite = SD_MMC.open(path, FILE_READ);
-  uint8_t header[7];
-  if (sprite) return sprite.read(header, sizeof(header)) == sizeof(header) && sdPmdHeader(header, sprite.size());
-  if (!g_externalSprites) return false;
-  FILE *fixture = fopen((g_spriteDir + (path + 5)).c_str(), "rb");
-  if (!fixture) return false;
-  const size_t read = fread(header, 1, sizeof(header), fixture);
-  const bool sized = fseek(fixture, 0, SEEK_END) == 0;
-  const long size = sized ? ftell(fixture) : -1;
-  fclose(fixture);
-  return read == sizeof(header) && size > 0 && sdPmdHeader(header, static_cast<size_t>(size));
+  PmdMon candidate;
+  const bool ok = candidate.load(dex);
+  candidate.unload();
+  return ok;
 }
 
-void sdScanRegionArt(bool) {
-  sdInstalledRegionArt = sdReady ? sdPmdRegionMask(sdSpeciesArtwork) : 0;
-}
+void sdScanRegionArt(bool) {}
 #else
 void sdScanRegionArt(bool) {}
 #endif
@@ -68,12 +56,32 @@ static uint8_t *slurp(const std::string &path, uint32_t *size) {
   fseek(f, 0, SEEK_END);
   long n = ftell(f);
   fseek(f, 0, SEEK_SET);
-  if (n <= 0) { fclose(f); return nullptr; }
+  if (n <= 0 || n > 5 * 1024 * 1024) { fclose(f); return nullptr; }
   uint8_t *b = (uint8_t *)malloc(n);
   if (!b || fread(b, 1, n, f) != (size_t)n) { free(b); fclose(f); return nullptr; }
   fclose(f);
   *size = (uint32_t)n;
   return b;
+}
+
+static uint8_t *readArt(const char *path, uint32_t *size) {
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (sdReady) {
+    const std::string cardPath = std::string("/mons") + path;
+    const auto load = [&](File file) -> uint8_t * {
+      if (!file || file.isDirectory() || !file.size() || file.size() > 5UL * 1024 * 1024) return nullptr;
+      const uint32_t n = file.size();
+      uint8_t *bytes = (uint8_t *)malloc(n);
+      if (!bytes || file.read(bytes, n) != n) { free(bytes); return nullptr; }
+      *size = n;
+      return bytes;
+    };
+    if (auto bytes = load(SD_MMC.open(cardPath.c_str(), FILE_READ))) return bytes;
+    if (auto bytes = load(SD_MMC.open((cardPath + ".tp-old").c_str(), FILE_READ))) return bytes;
+  }
+  if (!g_externalSprites) return nullptr;
+#endif
+  return slurp(g_spriteDir + path, size);
 }
 
 bool PmdMon::load(int16_t dexNum, bool shiny) {
@@ -82,46 +90,13 @@ bool PmdMon::load(int16_t dexNum, bool shiny) {
   char p[20];
   snprintf(p, sizeof(p), "/p%s%03u.bin", shiny ? "s" : "", (unsigned)dexNum);
   uint32_t size = 0;
-  blob = slurp(g_spriteDir + p, &size);
+  blob = readArt(p, &size);
   if (!blob && shiny) {
     snprintf(p, sizeof(p), "/p%03u.bin", (unsigned)dexNum);
-    blob = slurp(g_spriteDir + p, &size);
+    blob = readArt(p, &size);
   }
   if (!blob) return false;
-  if (size < 7 || memcmp(blob, "TPK2", 4) != 0) { unload(); return false; }
-
-  uint8_t nActs = blob[4];
-  memcpy(&palCount, blob + 5, 2);
-  if (palCount > 256 || (uint32_t)7 + palCount * 2 > size) { unload(); return false; }
-  memcpy(pal, blob + 7, palCount * 2);
-
-  const uint8_t *q = blob + 7 + palCount * 2, *end = blob + size;
-  for (uint8_t i = 0; i < nActs && q + 4 <= end; i++) {
-    uint8_t id = q[0], w = q[1], h = q[2], nf = q[3];
-    q += 4;
-    if (id >= PMD_NACTS || nf > 24) { unload(); return false; }
-    uint32_t bytes = (uint32_t)nf * 2 + (uint32_t)w * h * nf;
-    if (w == 0 || h == 0 || nf == 0 || q + bytes > end) { unload(); return false; }
-    PmdAct &a = acts[id];
-    a.w = w; a.h = h; a.frames = nf;
-    for (uint8_t k = 0; k < nf; k++) { a.ms[k] = q[0] | (q[1] << 8); q += 2; }
-    if (!pmdActTimed(a)) { unload(); return false; }
-    a.data = q;
-    q += (uint32_t)w * h * nf;
-    uint8_t base = 1;
-    for (uint8_t f = 0; f < nf; f++) {
-      const uint8_t *fr = a.data + (uint32_t)f * w * h;
-      for (int r = h - 1; r >= 0; r--) {
-        bool any = false;
-        for (int c = 0; c < w && !any; c++) if (fr[r * w + c] != 0xFF) any = true;
-        if (any) { if (r + 1 > base) base = r + 1; break; }
-      }
-    }
-    a.base = base;
-  }
-  dex = dexNum;
-  loaded = true;
-  return true;
+  return decode(dexNum, size);
 }
 
 void PmdMon::unload() {
@@ -132,14 +107,39 @@ void PmdMon::unload() {
 
 bool SdThumbs::load() {
   clear();
-  data = slurp(g_spriteDir + "/thumbs.bin", &size);
+  data = readArt("/thumbs.bin", &size);
   if (!data) { Serial.println("emu: no thumbs.bin"); return false; }
   if (!acceptHeader()) { clear(); return false; }
   Serial.printf("emu: thumbnails loaded: %u\n", count);
   return true;
 }
 
-bool SdMon::load(int16_t, bool) { return false; }   // legacy TPK1 path unused
+bool SdMon::load(int16_t dexNum, bool shiny) {
+  if (dexNum < 1 || dexNum > 999) return false;
+  unload();
+  char path[20];
+  snprintf(path, sizeof(path), "/%s%03u.bin", shiny ? "s" : "", (unsigned)dexNum);
+  uint32_t size = 0;
+  data = readArt(path, &size);
+  if (!data && shiny) {
+    snprintf(path, sizeof(path), "/%03u.bin", (unsigned)dexNum);
+    data = readArt(path, &size);
+  }
+  if (!data) return false;
+  if (size < 14 || memcmp(data, "TPK1", 4)) { unload(); return false; }
+  memcpy(&w, data+4, 2); memcpy(&h, data+6, 2);
+  memcpy(&frames, data+8, 2); memcpy(&frameMs, data+10, 2); memcpy(&palCount, data+12, 2);
+  if (!w || w > 256 || !h || h > 256 || !frames || frames > 64 || !palCount || palCount > 256 ||
+      size != 14u + 2u*palCount + (uint32_t)w*h*frames) { unload(); return false; }
+  memcpy(pal, data+14, 2u*palCount);
+  memmove(data, data+14+2u*palCount, (uint32_t)w*h*frames);
+  if (!spritePixelsValid(data, (uint32_t)w*h*frames, palCount)) { unload(); return false; }
+  scale = 200/h;
+  if (scale < 2) scale = 2;
+  if (scale > 5) scale = 5;
+  loaded = true;
+  return true;
+}
 void SdMon::unload() { if (data) { free(data); data = nullptr; } loaded = false; }
 bool sdBegin() {
   Serial.printf("emu: sprites from %s\n", g_spriteDir.c_str());

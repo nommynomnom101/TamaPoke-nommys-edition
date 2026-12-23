@@ -20,6 +20,8 @@ After a write or verification failure, flash may be incomplete. Record the error
 
 Flashing can destroy existing games. Do not perform erase-all operations or format the SD card as routine update steps. Removing the card during play can block storage-dependent actions. Before updating an in-use device, create independently verified, paired backups of flash/NVS and the complete SD card. Identify the running firmware, installed partition table and active OTA slot. Use a board-validated, save-preserving upgrade procedure for that specific layout. Preserve NVS, OTA metadata and Collection files. A first-install image, erase, reset or repartition is unsuitable for an upgrade. [Espressif OTA and slot selection](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html)
 
+See [the local paired-backup and application-only updater](../tools/recovery/README.md) for the controlled validation workflow.
+
 If storage or authority recovery blocks boot, keep the device and card available for diagnosis and test recovery with disposable copies. See [SAVE-SYSTEM.md](SAVE-SYSTEM.md) and [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md).
 
 ## Add sprites after boot

@@ -6,6 +6,12 @@
 #include "dex.h"
 #include "noart.h"
 
+inline bool spritePixelsValid(const uint8_t *data, uint32_t size, uint16_t colors) {
+  for (uint32_t i = 0; i < size; ++i)
+    if (data[i] != 255 && data[i] >= colors) return false;
+  return true;
+}
+
 // Sprite animado TPK1 (formato heredado, camino de respaldo). El proyecto usa
 // PMD/TPK2 (PmdMon) para todo; esta ruta queda inactiva si no hay NNN.bin en la SD.
 // Los datos indexados viven en PSRAM; la paleta es RGB565.
@@ -57,6 +63,54 @@ struct PmdMon {
 
   bool load(int16_t dexNum, bool shiny = false);
   void unload();
+  bool decode(int16_t dexNum, uint32_t size) {
+    if (!blob || size < 7 || size > 3UL * 1024 * 1024 || memcmp(blob, "TPK2", 4)) { unload(); return false; }
+    dex = dexNum;                  // what is actually in here, for the tests
+    uint8_t nActs = blob[4];
+    memcpy(&palCount, blob + 5, 2);
+    if (palCount > 256 || (uint32_t)7 + palCount * 2 > size) { unload(); return false; }
+    memcpy(pal, blob + 7, palCount * 2);
+
+    const uint8_t *p = blob + 7 + palCount * 2;
+    const uint8_t *end = blob + size;
+    if (!nActs || nActs > PMD_NACTS || !palCount) { unload(); return false; }
+    for (uint8_t i = 0; i < nActs; i++) {
+      if (end-p < 4) { unload(); return false; }
+      uint8_t id = p[0], w = p[1], h = p[2], nf = p[3];
+      p += 4;
+      if (id >= PMD_NACTS || acts[id].frames || nf > 24) { unload(); return false; }
+      // valida que ms[] y los datos del frame caben en el blob (archivo truncado)
+      uint32_t bytes = (uint32_t)nf * 2 + (uint32_t)w * h * nf;
+      if (w == 0 || h == 0 || nf == 0 || bytes > (uint32_t)(end-p)) { unload(); return false; }
+      PmdAct &a = acts[id];
+      a.w = w;
+      a.h = h;
+      a.frames = nf;
+      for (uint8_t k = 0; k < nf; k++) {
+        a.ms[k] = p[0] | (p[1] << 8);
+        p += 2;
+      }
+      if (!pmdActTimed(a)) { unload(); return false; }
+      if (!spritePixelsValid(p, (uint32_t)w*h*nf, palCount)) { unload(); return false; }
+      a.data = p;
+      p += (uint32_t)w * h * nf;
+      // fila mas baja con contenido en cualquier frame: anclar por los pies
+      uint8_t base = 1;
+      for (uint8_t f = 0; f < nf; f++) {
+        const uint8_t *fr = a.data + (uint32_t)f * w * h;
+        for (int r = h - 1; r >= 0; r--) {
+          bool any = false;
+          for (int c = 0; c < w && !any; c++)
+            if (fr[r * w + c] != 0xFF) any = true;
+          if (any) { if (r + 1 > base) base = r + 1; break; }
+        }
+      }
+      a.base = base;
+    }
+    if (p != end || !acts[PMD_IDLE].frames) { unload(); return false; }
+    loaded = true;
+    return true;
+  }
   bool has(uint8_t a) const { return loaded && a < PMD_NACTS && acts[a].frames > 0; }
 };
 
@@ -113,23 +167,9 @@ static inline int16_t sdRegionProbe(uint8_t r, uint8_t i) {
 // its output cannot interleave with the PUT transfer protocol the host is parsing.
 void sdScanRegionArt(bool verbose = true);
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-extern uint16_t sdInstalledRegionArt;
 bool sdSpeciesArtwork(int16_t dex);
 
-inline bool sdPmdHeader(const uint8_t *header, size_t fileSize) {
-  const uint16_t colors = header[5] | (header[6] << 8);
-  return !memcmp(header, "TPK2", 4) && header[4] && colors && colors <= 256 &&
-         fileSize >= 11u + 2u * colors;
-}
 
-inline uint16_t sdPmdRegionMask(bool (*hasArtwork)(int16_t)) {
-  uint16_t mask = 0;
-  for (uint8_t r = 0; r < REGION_COUNT; ++r) {
-    if (r != REGION_ALL && hasArtwork(sdRegionProbe(r, 0)) && hasArtwork(sdRegionProbe(r, 1)) &&
-        hasArtwork(sdRegionProbe(r, 2))) mask |= static_cast<uint16_t>(1u << r);
-  }
-  return mask;
-}
 #endif
 bool sdSerialCommand(const String &line);  // PUT/LS por USB; true si la maneja
 // A USB backup session is read-only and pauses gameplay SD writers. It expires

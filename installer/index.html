@@ -29,7 +29,7 @@
     </div>
   </section>
   <aside><strong>Either option can destroy your Pokémon and progress.</strong>
-    This release hasn’t been tested on a physical board. There’s no verified save-preserving update.
+    This development release needs physical validation. Browser installation rewrites boot metadata. For existing saves, use the repository’s paired-backup and application-only recovery tools with a compatible source image.
     <a href="#backup">Back up both stores.</a></aside>
   <section class="install">
     <div class="label">Step 1 · Firmware</div>
@@ -87,7 +87,7 @@
     <details id="backup">
       <summary>Back up an existing game</summary>
       <p>Stop playing and power down. Copy the whole card, including hidden files and <code>/collection</code>. Keep it paired with a read-only full flash backup from the same game state, including NVS (device saves), the partition table, OTA metadata, both app slots and flash storage. Record the firmware and active slot.</p>
-      <p>Compare file hashes to a second read and keep a separate offline copy. If you cannot verify both backups, leave the originals untouched and seek help. Even verified backups do not establish a safe upgrade.</p>
+      <p>Compare file hashes to a second read and keep a separate offline copy. If you cannot verify both backups, leave the originals untouched and seek help. Even verified backups do not establish a safe upgrade. The recovery tools documented in the repository check the paired export, selected application and installed layout before an application-only update; they leave the board in download mode for inspection.</p>
     </details>
     <details>
       <summary>Connect by USB or troubleshoot a missing port</summary>

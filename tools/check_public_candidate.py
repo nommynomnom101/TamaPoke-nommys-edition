@@ -14,11 +14,10 @@ PATTERNS={
  'private-ip': rb'\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b',
 }
 def public_files():
-    # Explicitly ignored local build output is never part of the distribution.
-    for p in ROOT.rglob('*'):
-        rel=p.relative_to(ROOT)
-        if any(x in {'.git','build','__pycache__'} for x in rel.parts): continue
-        if p.is_file(): yield p
+    names = subprocess.check_output(
+        ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT)
+    for name in set(names.decode('utf-8').split('\0')) - {''}:
+        yield ROOT / name
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -27,6 +26,9 @@ def main():
     failures=[]; count=0
     for p in public_files():
         rel=p.relative_to(ROOT).as_posix();count+=1
+        if rel.split('/')[0] in {'build','dist','backups','local-only'}:
+            failures.append(('excluded-path',rel));continue
+        if not p.exists(): continue
         if p.is_symlink(): failures.append(('symlink',rel));continue
         if p.suffix.lower() in {'.bin','.pak','.elf','.map','.log','.nvs','.dmp','.pem','.key','.zip'}:
             failures.append(('excluded-artifact',rel))

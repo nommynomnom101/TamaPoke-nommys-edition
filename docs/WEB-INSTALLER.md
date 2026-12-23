@@ -4,9 +4,15 @@
 
 Public flashing is enabled. **Physical flashing, boot and save migration remain unverified.**
 The default rewrites four regions. The optional erase permanently wipes internal
-flash first. Either choice may destroy progress or invalidate SD ownership. No
-verified update path exists. Before connecting, back up flash and the whole card
+flash first. Either choice may destroy progress or invalidate SD ownership. The browser has no verified application-only update path. Before connecting, back up flash and the whole card
 as a pair. A factory demo or existing game does not prevent installation.
+
+For existing games, the [local recovery tools](../tools/recovery/README.md) verify a paired
+backup, the exact installed source image, partition table, bootloader and OTA selection.
+They require a compatible build profile and a disposable-copy validation before use.
+Browser Web Serial has no authoritative paired SD snapshot or verified source application
+admission, so the browser retains the explicitly confirmed layout-install and clean-install
+paths.
 
 ## Build and browser safety
 

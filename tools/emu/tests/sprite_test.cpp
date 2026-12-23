@@ -102,6 +102,26 @@ int main(){
     ck(!m.load(9999, false), "nor one past the table");
   }
 
+  // Real legacy TPK1 decoding in the native loader; retain normal fallback
+  // for missing shiny files and reject damaged palettes or trailing bytes.
+  {
+    emuSetSpriteDir(".");
+    uint8_t frame[] = {'T','P','K','1',1,0,1,0,1,0,0,0,1,0,0xff,0xff,0};
+    FILE *f = fopen("001.bin", "wb");
+    if (!f) return 1;
+    fwrite(frame, 1, sizeof(frame), f); fclose(f);
+    SdMon mon;
+    ck(mon.load(1, true) && mon.w == 1 && mon.frames == 1 && mon.frameMs == 0 &&
+       mon.data[0] == 0, "legacy TPK1 normal file falls back for shiny with default timing");
+    mon.unload();
+    frame[sizeof(frame)-1] = 1;
+    f = fopen("001.bin", "wb");
+    if (!f) return 1;
+    fwrite(frame, 1, sizeof(frame), f); fclose(f);
+    ck(!mon.load(1) && !mon.loaded, "out-of-range TPK1 palette index rejected");
+    remove("001.bin");
+  }
+
   printf("%s\n", bad?"FAILURES":"all good");
   return bad?1:0;
 }

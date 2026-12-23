@@ -94,6 +94,15 @@ uint8_t regionOfDex(int16_t d);
 // REGION_COUNT, which would land on a locked region and silently do nothing.
 uint8_t nextAvailableRegion(uint8_t from);
 
+// Short UI/animation deadlines are compared modulo the 32-bit millis clock.
+inline bool timerActive(uint32_t deadline, uint32_t now) {
+  return deadline && static_cast<int32_t>(deadline - now) > 0;
+}
+inline uint32_t timerDeadline(uint32_t now, uint32_t duration) {
+  const uint32_t deadline = now + duration;
+  return deadline ? deadline : 1;
+}
+
 class Pet {
 public:
   // Estadisticas 0..100
@@ -356,12 +365,12 @@ public:
 
   bool isEgg() const { return speciesId < 0; }
   uint8_t eggCracks() const { return eggTaps; }
-  bool eating() const { return millis() < eatUntil; }
-  bool showHeart() const { return millis() < heartUntil; }
-  bool evolving() const { return millis() < evolveUntil; }
+  bool eating() const { return timerActive(eatUntil, millis()); }
+  bool showHeart() const { return timerActive(heartUntil, millis()); }
+  bool evolving() const { return timerActive(evolveUntil, millis()); }
   float evolveT() const {     // progreso de la animacion de evolucion 0..1
     uint32_t n = millis();
-    uint32_t left = evolveUntil > n ? evolveUntil - n : 0;
+    uint32_t left = timerActive(evolveUntil, n) ? evolveUntil - n : 0;
     return 1.0f - (float)left / (float)EVOLVE_ANIM_MS;
   }
   bool canEvolveNow() const;  // condiciones de evolucion cumplidas (lista)
@@ -453,15 +462,15 @@ public:
   float ceremonyT() const {
     if (ceremony == CER_NONE) return 0.0f;
     uint32_t n = millis();
-    uint32_t left = ceremonyUntil > n ? ceremonyUntil - n : 0;
+    uint32_t left = timerActive(ceremonyUntil, n) ? ceremonyUntil - n : 0;
     return 1.0f - (float)left / (float)CEREMONY_MS;
   }
 
   // racha / vinculo / medallas / nombre
   void rename(const char *name);
   bool hasMedal(uint16_t m) const { return medals & m; }
-  bool showMedal() const { return millis() < medalUntil; }
-  bool showMilestone() const { return millis() < milestoneUntil; }
+  bool showMedal() const { return timerActive(medalUntil, millis()); }
+  bool showMilestone() const { return timerActive(milestoneUntil, millis()); }
   int careBonus() const;  // mejora del huevo por racha + vinculo
 
   // guardado periodico diferido: tick() marca pendiente y el loop lo vuelca

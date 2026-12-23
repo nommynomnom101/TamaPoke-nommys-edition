@@ -184,11 +184,7 @@ int main(){
     ck(p.region < REGION_COUNT, "an impossible region is brought back in range");
   }
 
-  // A species SpriteCollab has no art for must never hatch. It keeps its dex
-  // number -- removing one renumbers every species after it, and dex numbers
-  // are positional in saved data -- but an egg containing it would give a
-  // creature that can only ever draw as a number. Unova is the first region
-  // where this bites: 13 of its 156 have no art upstream.
+  // Gameplay species remain eligible when optional art is absent.
   {
     Pet p; seed(p, 60);
     gRegionArt = 0xFFFF;                       // every pack present
@@ -201,9 +197,26 @@ int main(){
       }
     }
     printf("      %d rolls across %d regions\n", rolls, (int)REGION_COUNT);
-    ck(artless == 0, "no egg ever contains a species with no art");
+    ck(artless > 0, "species without art remain eligible");
     // and the guard is real: the list is not empty, so this can actually fail
-    ck(NO_ART_COUNT > 0, "and there really are art-less species to exclude");
+    ck(NO_ART_COUNT > 0, "and there really are historically art-less species");
+  }
+
+  {
+    Pet p; seed(p, 60);
+    gRegionArt = 0xFFFF;
+    bool correct = true;
+    for (uint8_t r = 0; r < REGION_COUNT; ++r) {
+      if (r == REGION_ALL) continue;
+      for (int i = 0; i < 40; ++i)
+        correct &= DEX_TBL[p.rollInRegion(r, R_EVO)].rarity == R_EVO;
+    }
+    ck(correct, "Explore evolved rolls stay evolved in every region");
+    ck(timerActive(timerDeadline(0xfffffff0u, 32), 0xffffffffu) &&
+       timerActive(timerDeadline(0xfffffff0u, 32), 8) &&
+       !timerActive(timerDeadline(0xfffffff0u, 32), 16) &&
+       timerDeadline(0xfffffff0u, 16) == 1 && !timerActive(0, 0xffffffffu),
+       "short deadlines survive clock wrap and reserve zero for inactive");
   }
 
   // ---- the probes that decide whether a region's pack is installed

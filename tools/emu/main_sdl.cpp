@@ -22,6 +22,7 @@
 #include "boot_authority.h"
 void onSwipe(int dir);
 #include <chrono>
+#include <thread>
 #include <string>
 #include <deque>
 
@@ -467,6 +468,20 @@ static int shotMode(const char *screen, const char *out, int lvl, int iv, int de
   return 0;
 }
 
+#if TAMAPOKE_PERSONAL_TEST
+// The isolated, automated fixtures must take the same physical consent path
+// as a player. Interactive Personal sessions still require the user's hold.
+static bool consentForSmoke() {
+  if (!gameplayPersistence.needsPersonalConsent()) return gameplayPersistence.canMutate();
+  g_touchX = 233; g_touchY = 290; g_touchDown = true; emuFireInterrupt();
+  std::this_thread::sleep_for(std::chrono::milliseconds(30)); loop();
+  std::this_thread::sleep_for(std::chrono::milliseconds(2100)); loop();
+  g_touchDown = false; emuFireInterrupt();
+  std::this_thread::sleep_for(std::chrono::milliseconds(30)); loop();
+  return gameplayPersistence.canMutate();
+}
+#endif
+
 int main(int argc, char **argv) {
   int scale = 2;
   unsigned frameLimit = 0;
@@ -514,6 +529,9 @@ int main(int argc, char **argv) {
     const bool recovery = !strcmp(shot, "recovery");
     if (recovery) nvs()["svcp_a"] = {0xff};
     setup();
+#if TAMAPOKE_PERSONAL_TEST
+    if (!recovery && !consentForSmoke()) return 1;
+#endif
     if (strcmp(shot, "starter") && !recovery) {
       onTap(233, 138);  // Kanto
       onTap(233, 145);  // Bulbasaur
@@ -580,6 +598,9 @@ int main(int argc, char **argv) {
 #endif
 
   setup();
+#if TAMAPOKE_PERSONAL_TEST
+  if (frameLimit && !consentForSmoke()) return 1;
+#endif
 
   bool run = true;
   unsigned frames = 0, presented = 0;
