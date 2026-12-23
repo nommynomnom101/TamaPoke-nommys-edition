@@ -1379,6 +1379,19 @@ static void battleEconomyRegression() {
   bindSketchToFixture();
   check(gameplayPersistence.playerEconomy().wallet==before.wallet+12,
         "wild reward survives verified reboot");
+
+  pet.ageMinutes=MINUTES_PER_LEVEL-1; pet.battleExp=0; pet.lastTick=nowMs;
+  startWildBattle(10,7);
+  const auto damage=uint16_t(3);
+  btlYou.hp=btlYou.maxHp-damage;
+  btlYou.stage[SI_ATK]=2;
+  btlYou.ailment=AIL_PARA;
+  nowMs+=PET_TICK_MS+1; loop();
+  check(pet.level()==2 && btlYou.level==2 && btlYou.base[SI_ATK]==pet.atkStat() &&
+        btlYou.hp==btlYou.maxHp-damage && btlYou.stage[SI_ATK]==2 &&
+        btlYou.ailment==AIL_PARA && btlFoe.level==7,
+        "time-based level-up refreshes combat stats without resetting battle damage or effects");
+  battleTap(300,345);
 }
 
 static void economyPowerCuts() {
@@ -1671,6 +1684,15 @@ static void economyAndLegacyLimits() {
   need(authority.resume(owners).status == Status::Committed);
   Game reload;
   need(reload.boot());
+  uint16_t exp=0, money=0;
+  ItemKey drops[3]={};
+  need(reload.storage.settleWildWin(false,false,false,100,exp,money,drops));
+  check(money==1 && !exp && reload.storage.playerEconomy().wallet==WALLET_CAP &&
+        reload.storage.playerEconomy().steps==UINT32_MAX-1,
+        "victory clamps payout to the remaining wallet capacity");
+  need(reload.storage.settleWildWin(false,false,false,100,exp,money,drops));
+  check(!money && reload.storage.playerEconomy().wallet==WALLET_CAP,
+        "victory at the wallet cap cannot overflow");
   const auto cap = nvs();
   reload.storage.recordSteps(3);
   check(reload.storage.playerEconomy().steps == UINT32_MAX && reload.storage.playerEconomy().wallet == WALLET_CAP &&
@@ -2365,6 +2387,20 @@ static void automaticRecovery() {
   for (int i=0;i<3 && !gameplayPersistence.canMutate();++i) { nowMs += 5001; loop(); }
   check(gameplayPersistence.canMutate() && pet.liveCollectionId == id,
         "automatic recovery after SD reinsertion restores the same Pokemon");
+
+  const auto paired = nvs();
+  gameplayPersistence.~GameplayPersistence(); new (&gameplayPersistence) GameplayPersistence;
+  nvsFaults().failReads.insert(SAVE_AUTHORITY_KEY_A);
+  nvsFaults().failReads.insert(SAVE_AUTHORITY_KEY_B);
+  setup();
+  need(!gameplayPersistence.canMutate());
+  nowMs += 30; loop();
+  check(nvs()==paired && !gameplayPersistence.canMutate(),
+        "failed checkpoint verification enters recovery without writing");
+  nvsFaults().failReads.clear();
+  nowMs+=501; loop();
+  check(gameplayPersistence.canMutate() && pet.liveCollectionId==id,
+        "next scheduled retry automatically accepts a readable verified checkpoint");
 }
 
 static void navigationRegression() {
