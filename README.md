@@ -2,7 +2,7 @@
 
 [**Open the Hybrid web installer**](https://nommynomnom101.github.io/TamaPoke-nommys-edition/)
 
-**Public installation is enabled. Physical testing of rc.2 is pending.**
+**Public installation is enabled. Physical testing of the published firmware and RC5 candidate is pending.**
 Use desktop Chrome or Edge. Both choices can destroy Pokémon and player progress.
 The browser has no verified save-preserving update. See the [local recovery tools](tools/recovery/README.md) for the controlled application-only update procedure. [How it works and what was tested](docs/WEB-INSTALLER.md)
 
@@ -10,7 +10,7 @@ The browser has no verified save-preserving update. See the [local recovery tool
 
 Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles, take it exploring, and build a Collection that survives a reboot. This free, unofficial modification builds on Quique Tortosa’s TamaPoke, Dylan Dao’s expanded gameplay fork, and selected features from Squithy’s TamaPokeLAN. [Credits](CREDITS.md)
 
-**Source version `3.12-community-rc.4` (consolidation candidate). Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** This release has passed automated checks. Physical board and upgrade acceptance are still pending.
+**Source version `3.12-community-rc.5` (gameplay bug-fix candidate). Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** Physical board and upgrade acceptance are pending.
 
 ![The gameplay screen rendered by the emulator using built-in fallback art](docs/screens/gameplay.png)
 
@@ -25,7 +25,7 @@ Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles
 
 The upstream projects supply the virtual pet, battle and party systems, and much of the expanded gameplay. This edition integrates persistent player and Pokémon identities with SD Collection records, paired checkpoints and ownership checks. Transfer journals let the game reconcile interrupted moves between the party and Collection. Hybrid also checks storage before committing actions such as a capture. [Save system](docs/SAVE-SYSTEM.md)
 
-Regional progression and Explore work with an empty sprite folder. Explore prefers decodable artwork within the selected rarity, including partial catalogs, and uses the eligible regional pool when artwork is absent. The integration also incorporates touch timing, display wake and power handling changes. [Integration notes](docs/UPSTREAM-REVIEW.md)
+Regional progression and Explore work with an empty sprite folder. Explore selects from the eligible regional rarity pool independently of installed artwork. Battles use the built-in fallback when artwork is unavailable. The integration also incorporates touch timing, display wake and power handling changes. [Integration notes](docs/UPSTREAM-REVIEW.md)
 
 ## Hardware requirements
 

@@ -190,7 +190,9 @@ void sdScanRegionArt(bool verbose) {
 #endif
 }
 
-bool sdMount() {
+bool sdMount(bool remount) {
+  if (!remount && sdReady && SD_MMC.cardType() != CARD_NONE) return true;
+  SD_MMC.end();
   SD_MMC.setPins(SDMMC_CLK, SDMMC_CMD, SDMMC_DATA);
   // Never format a player's card because mounting failed. A missing, damaged,
   // unsupported, or read-only filesystem must remain untouched for recovery.

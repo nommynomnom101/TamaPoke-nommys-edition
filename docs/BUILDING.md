@@ -24,7 +24,10 @@ Hybrid enables `TAMAPOKE_AUTHORITY_BOOT=1`, `TAMAPOKE_AUTHORITY_GAMEPLAY=1`,
 Do not drop those wrappers. Preview mode is authority-preview, not the full game;
 Legacy and Personal remain developer configurations, with distinct version labels.
 Personal uses separate storage namespaces and is not a migration mechanism.
-The compiled images are under `build/hybrid-rc-final-esp32/`. See
+The Standard compiled images are under `build/hybrid-rc-final-esp32/`.
+Build the isolated Personal configuration with
+`powershell -ExecutionPolicy Bypass -File tools/build-esp32.ps1 -Mode Personal`.
+Its output is `build/hybrid-personal-esp32/`. Both use the same 3 MiB application partition. See
 [installation](INSTALLATION.md) for the spare-board first-install procedure and
 the separate requirements for updating an existing game.
 

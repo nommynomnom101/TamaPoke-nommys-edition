@@ -148,7 +148,7 @@ bool sdBegin() {
 }
 #if TAMAPOKE_AUTHORITY_BOOT
 void emuSetSdRoot(const char *path) { SimSd::root = path; }
-bool sdMount() { return sdReady = SD_MMC.cardType() != CARD_NONE; }
+bool sdMount(bool) { return sdReady = SD_MMC.cardType() != CARD_NONE; }
 #endif
 bool sdSerialCommand(const String &) { return false; }
 

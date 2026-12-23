@@ -160,7 +160,7 @@ static uint16_t logicalCollectionCount() {
 
 static void prepareCaptureRoll() {
   btlFoe.hp = 1;
-  const auto chance = wildCaptureChance(btlFoe.hp, btlFoe.maxHp);
+  const auto chance = wildCaptureChance(btlFoe.hp, btlFoe.maxHp, DEX_TBL[btlFoe.dex].rarity);
   for (uint32_t seed = 1; seed < 100; ++seed) {
     g_seed = seed;
     if (random(100) < chance) {
@@ -720,8 +720,31 @@ static void sketchGameplay() {
     need(btlCaptured);
     battleTap(233, 240);
   }
+  const auto overflowId = btlCaptureId;
+  const auto savedAge = pet.ageMinutes, savedExp = pet.battleExp;
+  extern uint8_t btlSquadN, btlSquadAt, btlMenu, btlSwitchPage;
+  extern Combatant btlSquad[];
+  for (uint8_t level : {1,5,25,50,99,100}) {
+    pet.ageMinutes = (level - 1) * MINUTES_PER_LEVEL;
+    pet.battleExp = 0;
+    startWildBattle(10, 7);
+    check(btlYou.level == pet.level() && btlYou.base[SI_ATK] == pet.atkStat() &&
+          btlFoe.level == 7 && btlSquadN == PARTY_SLOTS + 1,
+          "wild combat stats use effective live level and include all Party slots");
+  }
+  memset(btlFoe.moves, 0, sizeof(btlFoe.moves));
+  battleTap(130, 345);
+  battleTap(325, 397);
+  check(btlMenu == 2 && btlSwitchPage == 1, "second battle switch page opens");
+  const auto last = btlSquad[6];
+  battleTap(130, 345);
+  check(btlSquadAt == 6 && btlYou.dex == last.dex && btlYou.level == last.level,
+        "seventh combatant selectable with its own identity and level");
+  battleTap(233, 240);
+  battleTap(300, 345);
+  pet.ageMinutes = savedAge; pet.battleExp = savedExp;
   PokemonSnapshot overflow;
-  need(collection.readSnapshot(btlCaptureId, overflow) == COLLECTION_OK);
+  need(collection.readSnapshot(overflowId, overflow) == COLLECTION_OK);
   check(logicalCollectionCount() == 1 && overflow.care && overflow.dex == PARTY_SLOTS + 10 &&
         OwnershipTransactions::storedLocation(overflow) == OwnerLocation::Collection,
         "capture uses complete SD Collection overflow when PARTY is full");
@@ -918,6 +941,7 @@ static void gymPowerCuts() {
     Game repeated;
     need(repeated.boot());
     check(result.player.badges[gymRegion] == 1 && result.pokemon->care->battleExp == 79 &&
+          result.player.economy.wallet == 100 + 5 * btlFoe.level &&
           (result.pokemon->trAtk || result.pokemon->trDef || result.pokemon->trSpe) && nvs() == settled,
           "gym settlement boundary replays badge, EXP and rolled training exactly once");
   }
@@ -1322,6 +1346,41 @@ static void martAndBag() {
         "wallet, totals and BAG are independent of focus and survive a reboot");
 }
 
+static void battleEconomyRegression() {
+  Fixture fixture;
+  legacy();
+  bindSketchToFixture();
+  const auto before = gameplayPersistence.playerEconomy();
+  startWildBattle(25, 1);
+  btlFoe.moves[0] = MV_TACKLE;
+  for (uint8_t i=1;i<MOVE_SLOTS;++i) btlFoe.moves[i]=0;
+  const auto hp = btlYou.hp;
+  const auto chance = wildCaptureChance(btlFoe.hp,btlFoe.maxHp,DEX_TBL[btlFoe.dex].rarity);
+  for (uint32_t seed=1;seed<1000;++seed) {
+    g_seed=seed;
+    if (random(100)>=chance) { g_seed=seed; break; }
+  }
+  battleTap(233,408);
+  onTap(233,168);
+  check(!btlCaptured && gameplayPersistence.playerEconomy().bag[IT_POKEBALL] == before.bag[IT_POKEBALL]-1 &&
+        gameplayPersistence.playerEconomy().wallet == before.wallet && btlYou.hp < hp,
+        "failed ball consumes inventory and opponent action without paying money");
+  battleTap(233,240); battleTap(300,345);
+  startWildBattle(10,1);
+  btlFoe.hp=1;
+  memset(btlFoe.moves,0,sizeof(btlFoe.moves));
+  btlYou.moves[0]=MV_TACKLE;
+  battleTap(130,292); battleTap(130,292);
+  check(btlOver && gameplayPersistence.playerEconomy().wallet==before.wallet+12,
+        "wild victory credits exact award independently of steps");
+  const auto settled=nvs();
+  render(); render(); battleTap(233,240); battleTap(130,292);
+  check(nvs()==settled,"result render and acknowledgement cannot repeat payout");
+  bindSketchToFixture();
+  check(gameplayPersistence.playerEconomy().wallet==before.wallet+12,
+        "wild reward survives verified reboot");
+}
+
 static void economyPowerCuts() {
   unsigned purchaseCuts = 0;
   for (cutAt = 1; cutAt <= 14; ++cutAt) {
@@ -1426,6 +1485,11 @@ static void exploreGameplay() {
   const auto before = committed();
   const auto deadline = wildScheduler.nextDue();
   const auto level = pet.level();
+  for (uint8_t region = 0; region < REGION_ALL; ++region) {
+    std::set<int16_t> pool;
+    for (unsigned i = 0; i < 500; ++i) pool.insert(pet.rollInRegion(region, R_COMUN));
+    check(pool.size() > 4, "seeded eligible encounter pool exceeds four species");
+  }
 
   openExploreScreen();
   onTap(307, 235);  // Hard
@@ -1452,6 +1516,7 @@ static void exploreGameplay() {
   }
   check(btlOver && btlExpGain == battleExpReward(BATTLE_EXP_WILD_NORMAL) && distinct && drops >= 2 && drops <= 3 &&
         won.pokemon->care->battleExp == before.pokemon->care->battleExp + btlExpGain &&
+        won.player.economy.wallet == before.player.economy.wallet + 10 + 2 * btlFoe.level &&
         wildScheduler.nextDue() == deadline,
         "Explore win saves EXP and unique weighted BAG rewards without consuming the scheduled deadline");
   onTap(233, 240);
@@ -2272,32 +2337,34 @@ static int recoveryTouch(const char *mode) {
   setup();
   need(!gameplayPersistence.canMutate());
   const auto original = nvs();
-  // A tap is insufficient, and moving between action rows restarts the hold.
   g_touchX = 233; g_touchY = 365; g_touchDown = true; gTouchIrq = true;
-  nowMs += 30; loop(); nowMs += 500; loop();
+  nowMs += 30; loop();
+  for (int i = 0; i < 5; ++i) { nowMs += 5000; loop(); }
   g_touchDown = false; nowMs += 30; loop();
-  check(nvs() == original && gameResetPending() == 0, "short recovery tap cannot erase game data");
-  auto hold = [&](unsigned duration) {
-    g_touchDown = true; gTouchIrq = true;
-    nowMs += 30; loop(); nowMs += duration; loop();
-  };
-  hold(3100); // Open confirmation.
-  nowMs += 4000; loop(); // Keeping the same finger down must not confirm.
-  check(nvs() == original && gameResetPending() == 0,
-        "first hold and continued hold only display confirmation without deleting anything");
-  g_touchDown = false; nowMs += 30; loop();
-  interceptRestart = true;
-  bool restarted = false;
-  try { hold(3100); } catch (const SimulatedRestart &) { restarted = true; }
-  interceptRestart = false;
-  check(restarted && nvs().empty() && !gameResetPending(),
-        "second separate physical hold completes fresh start and requests normal reboot");
-  gameplayPersistence.~GameplayPersistence(); new (&gameplayPersistence) GameplayPersistence;
-  pet = Pet{};
-  setup();
-  check(gameplayPersistence.canMutate() && pet.awaitingStarter(),
-        "fresh start from actual recovery screen reboots into playable starter selection");
+  check(nvs() == original && gameResetPending() == 0 && !gameplayPersistence.canMutate(),
+        "persistent recovery and former reset control preserve all game data");
   return failures != 0;
+}
+
+static void automaticRecovery() {
+  Fixture fixture;
+  legacy();
+  bindSketchToFixture();
+  const auto base = nvs();
+  const auto id = pet.liveCollectionId;
+  gameplayPersistence.~GameplayPersistence(); new (&gameplayPersistence) GameplayPersistence;
+  const auto card = std::exchange(SimSd::root, "");
+  setup();
+  need(!gameplayPersistence.canMutate());
+  for (int i=0;i<4;++i) {
+    nowMs += 5001; loop();
+    check(!gameplayPersistence.canMutate() && nvs() == base,
+          "automatic retry with missing SD preserves existing NVS");
+  }
+  SimSd::root = card;
+  for (int i=0;i<3 && !gameplayPersistence.canMutate();++i) { nowMs += 5001; loop(); }
+  check(gameplayPersistence.canMutate() && pet.liveCollectionId == id,
+        "automatic recovery after SD reinsertion restores the same Pokemon");
 }
 
 static void navigationRegression() {
@@ -2313,9 +2380,9 @@ static void navigationRegression() {
   const auto settingsBefore = nvsFor(DEVICE_NAMESPACE);
   const auto economy = gameplayPersistence.playerEconomy();
   bool cleanMenu = true;
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < 4; ++i) {
     char label[64]; menuRowLabel(i, label, sizeof(label));
-    cleanMenu &= !strstr(label, "PARTY") && !strstr(label, "MART") && !strstr(label, "EXPLORE");
+    cleanMenu &= !strstr(label, "PARTY") && !strstr(label, "MART") && !strstr(label, "EXPLORE") && !strstr(label, "GYM");
   }
   check(cleanMenu, "main menu has no duplicate Party/Box, Mart or Explore rows");
   auto screen = [](const char *name) { return !strcmp(SCREEN_NAME[uiCurrentScreen()], name); };
@@ -2345,8 +2412,8 @@ static void navigationRegression() {
   onSwipe(-1); onTap(233, 410);
   check(partyOpen, "Mart Back returns to Party");
   onSwipe(1);
-  onTap(233, 43); onTap(233, 112); // GYM BATTLE menu row
-  check(gymOpen && gymPick, "replacement Gym Battle menu route opens region chooser");
+  onSwipe(1);
+  check(gymOpen && gymPick, "existing right swipe retains access to the gym region chooser");
   for (bool chooser : {true, false}) {
     gymOpen = true; gymPick = chooser;
     const int top = chooser ? 336 : 376;
@@ -2558,8 +2625,9 @@ static void powerRegression() {
   check(!screenOff && batteryPolicy.level == BatteryLevel::Normal, "USB recovery and key wake resume without reboot");
   lastInteract = nowMs; nowMs += 300001; loop();
   check(screenOff && powerBrightness == 0, "five minute inactivity fully blanks AMOLED");
-  // Recoverable authority failure must never put power input behind its guard.
+  // Recovery must keep power input available during a persistent missing SD.
   gameplayPersistence.~GameplayPersistence(); new (&gameplayPersistence) GameplayPersistence;
+  const auto recoveryCard = std::exchange(SimSd::root, "");
   const auto blockedSave = nvs();
   emuPowerKey = true; nowMs += 30; loop();
   check(!screenOff && !gameplayPersistence.canMutate() && nvs() == blockedSave,
@@ -2580,6 +2648,8 @@ static void powerRegression() {
         "next recovery touch wakes once and releases without changing saves");
   command = "POWER STATUS"; handleSerial();
   check(command == nullptr && nvs() == blockedSave, "POWER STATUS remains available read-only during recovery");
+  SimSd::root = recoveryCard;
+  sdReady = true;
   bindSketchToFixture();
   batteryNoticeUntil = 0; lastInteract = nowMs;
   setup();
@@ -2640,6 +2710,7 @@ int main(int argc, char **argv) {
   lifecyclePowerCuts();
   activationAndReleasePowerCuts();
   martAndBag();
+  battleEconomyRegression();
   economyPowerCuts();
   exploreGameplay();
   boxGameplay();
@@ -2650,5 +2721,6 @@ int main(int argc, char **argv) {
   stabilizationSettings();
   navigationRegression();
   powerRegression();
+  automaticRecovery();
   return failures != 0;
 }

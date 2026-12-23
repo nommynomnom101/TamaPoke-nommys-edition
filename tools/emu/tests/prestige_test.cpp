@@ -34,6 +34,31 @@ int main(){
   ck(p.trainingCapPercent()==100 && p.trainingCapAtk()==100,
      "Prestige 5 restores the original IV-dependent maximum");
 
+  const uint8_t caps[6]={20,40,60,80,90,100};
+  for (uint8_t rank=0;rank<6;++rank) {
+    const uint8_t level = rank < 5 ? gates[rank]-1 : 100;
+    levelTo(p,level);
+    for (uint8_t iv : {uint8_t(8),uint8_t(20),uint8_t(31)}) {
+      p.ivAtk=p.ivDef=p.ivSpe=iv;
+      const uint8_t cap=Pet::trMaxFor(iv)*caps[rank]/100;
+      for (int offset : {-1,0,1}) {
+        p.trAtk=p.trDef=p.trSpe=cap+offset;
+        ck(p.trainingPrestige()==rank && p.trainingCapAtk()==cap,
+           "rank and IV cap stable immediately below, at and above unlocked cap");
+        const auto before=p.trAtk;
+        const auto added=p.rewardTrainingStat(10,0);
+        ck(added==(offset<0?1:0) && p.trAtk==(offset<0?cap:before),
+           "training stops at cap and retains existing excess");
+      }
+    }
+  }
+  p.ivAtk=p.ivDef=p.ivSpe=31;
+  for (uint8_t level : {uint8_t(99),uint8_t(100)}) {
+    levelTo(p,level); p.trAtk=p.trDef=p.trSpe=99;
+    ck(p.trainingPrestige()==5 && p.rewardTrainingStat(10,0)==1 &&
+       p.trAtk==100 && p.rewardTrainingStat(10,0)==0,
+       "level 99 and 100 can complete Prestige 5 exactly");
+  }
   p.trAtk=p.trDef=p.trSpe=20; levelTo(p,20);
   p.trSpe=19;
   ck(p.trainingPrestige()==0,"all three stats must complete the prior stage");

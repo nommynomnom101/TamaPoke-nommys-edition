@@ -53,7 +53,9 @@ installer's build metadata attests to the linked safeguards, while the raw
 source bytes are compared exactly to the selected application in the backup.
 The target must be a local verified Arduino output with linked-symbol evidence.
 The updater admits reviewed stabilization-1, stabilization-5 and
-community rc.3 or rc.4 Hybrid/Personal source versions, with rc.4 as the target.
+community rc.3, rc.4 and rc.5 Hybrid/Personal source versions, with rc.4 or
+rc.5 as the forward target. RC5 to RC4 is refused because RC4 may reject a
+wallet containing battle earnings above lifetime steps.
 It refuses cross-profile conversion, uncommitted or mismatched saves, divergent
 bootloaders, unknown OTA selection, and changed partition tables. An earlier
 Legacy or unhanded-off populated NVS Box needs a separate staged migration on

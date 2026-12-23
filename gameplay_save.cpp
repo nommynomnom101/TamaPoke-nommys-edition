@@ -9,6 +9,7 @@
 #include "wild.h"
 #include "device_settings.h"
 #include <esp_system.h>
+#include <new>
 
 using Status = SaveAuthorityStatus;
 
@@ -83,6 +84,9 @@ bool GameplayPersistence::admitNormalBoot(bool legacyConsent) {
   if (started) return canMutate();
   storageStatus = collection.inspectBootStorage();
   if (storageStatus == COLLECTION_NOT_MOUNTED) {
+    if (ownershipKeyState(SAVE_AUTHORITY_KEY_A) != OwnershipKeyState::Absent ||
+        ownershipKeyState(SAVE_AUTHORITY_KEY_B) != OwnershipKeyState::Absent)
+      existingSaveSeen = true;
     lastResult.status = Status::StorageRecoveryRequired;
     return false;
   }
@@ -90,11 +94,21 @@ bool GameplayPersistence::admitNormalBoot(bool legacyConsent) {
   // or legacy conversion. Replay verifies CRCs, generations and SD inventory
   // before accepting or completing a transaction.
   if (ownershipKeyState(SAVE_AUTHORITY_KEY_A) != OwnershipKeyState::Absent ||
-      ownershipKeyState(SAVE_AUTHORITY_KEY_B) != OwnershipKeyState::Absent) return true;
+      ownershipKeyState(SAVE_AUTHORITY_KEY_B) != OwnershipKeyState::Absent) {
+    existingSaveSeen = true;
+    return true;
+  }
   SaveState state;
   lastResult = authority.inspect({inspectSavedOwnership}, state, SaveAuthority::Inspection::Boot);
-  if (storageStatus != COLLECTION_OK) return false;
-  if (lastResult.status == Status::NewDevice) return !TAMAPOKE_PERSONAL_TEST || legacyConsent;
+  if (storageStatus != COLLECTION_OK) {
+    existingSaveSeen = true;
+    return false;
+  }
+  if (lastResult.status == Status::NewDevice) {
+    if (existingSaveSeen) return fail(Status::StorageRecoveryRequired);
+    return !TAMAPOKE_PERSONAL_TEST || legacyConsent;
+  }
+  existingSaveSeen = true;
   return legacyConsent && lastResult.status == Status::Legacy;
 }
 
@@ -133,6 +147,9 @@ bool GameplayPersistence::begin(Pet &pet, RecoveryProvenance provenance, uint32_
   SaveState next;
   Pet candidate;
   if (lastResult.status == Status::NewDevice) {
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+    if (existingSaveSeen) return fail(Status::StorageRecoveryRequired);
+#endif
     if (!party.loadVerifiedRoster()) return fail(Status::OwnershipUnknown);
     if (!now && initializeFreshRtc) initializeFreshRtc();
     candidate.lastTick = nowMs;
@@ -171,6 +188,9 @@ bool GameplayPersistence::begin(Pet &pet, RecoveryProvenance provenance, uint32_
     }
   }
 
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  existingSaveSeen = true;
+#endif
   pet = candidate;
   pet.lastSeenEpoch = durableLife.seenEpoch;
   BootStateHydration::installSettings(next.player);
@@ -378,16 +398,17 @@ void GameplayPersistence::applyBattleExp(Pet &candidate, uint16_t grant) {
   candidate.checkMedals(false);
 }
 
-bool GameplayPersistence::settleExploreWin(bool rewardActive, bool hard, uint16_t &exp,
-                                           ItemKey (&drops)[3]) {
-  exp = 0;
+bool GameplayPersistence::settleWildWin(bool rewardActive, bool explore, bool hard,
+                                         uint8_t foeLevel, uint16_t &exp, uint16_t &money,
+                                         ItemKey (&drops)[3]) {
+  exp = money = 0;
   if (!canMutate()) return false;
   Pet candidate = *active;
   const uint16_t earned = rewardActive ? candidate.battleExpGrant(BATTLE_EXP_WILD_NORMAL) : 0;
   applyBattleExp(candidate, earned);
   auto next = economy;
   // Squithy awards one normal or two hard drops, with a 30% bonus roll.
-  const uint8_t count = 1 + hard + (esp_random() % 100 < 30);
+  const uint8_t count = explore ? 1 + hard + (esp_random() % 100 < 30) : 0;
   uint16_t used = 0;
   for (uint8_t i = 0; i < count; ++i) {
     const auto item = grantExploreDrop(next, esp_random(), used);
@@ -395,11 +416,35 @@ bool GameplayPersistence::settleExploreWin(bool rewardActive, bool hard, uint16_
     drops[i] = item;
     used |= 1u << item;
   }
-  if ((used || earned) && !commitEconomy(next, candidate)) return false;
+  const uint16_t reward = min<uint32_t>(10U + 2U * foeLevel, WALLET_CAP - next.wallet);
+  next.wallet += reward;
+  if ((used || earned || reward) && !commitEconomy(next, candidate)) return false;
+  money = reward;
   *active = candidate;
   active->lastSeenEpoch = durableLife.seenEpoch;
   exp = earned;
   return true;
+}
+
+bool GameplayPersistence::settleGymWin(const Pet &candidate, uint8_t foeLevel, uint16_t &money) {
+  money = 0;
+  if (!canMutate()) return false;
+  auto next = economy;
+  const uint16_t reward = min<uint32_t>(100U + 5U * foeLevel, WALLET_CAP - next.wallet);
+  next.wallet += reward;
+  if (!commitEconomy(next, candidate)) return false;
+  money = reward;
+  return true;
+}
+
+void GameplayPersistence::prepareRecoveryRetry() {
+  if (canMutate() || endingInProgress() || writing) return;
+  // Discard only the failed in-memory reader. Persisted intents remain the
+  // sole authority and are inspected/replayed by the normal boot path.
+  const bool protectExisting = existingSaveSeen || ready();
+  this->~GameplayPersistence();
+  new (this) GameplayPersistence;
+  existingSaveSeen = protectExisting;
 }
 
 RecoveryOptions GameplayPersistence::ownershipOptions() {
@@ -581,10 +626,15 @@ const char *GameplayPersistence::diagnostic() const {
   if (storageStatus == COLLECTION_FULL) return "Free space on the paired SD card, then reboot";
   if (storageStatus == COLLECTION_NOT_MOUNTED || storageStatus == COLLECTION_READ_ONLY)
     return "SD CARD MISSING OR READ ONLY";
-  if (storageStatus == COLLECTION_IO_ERROR) return "Check the paired SD card, then reboot";
+  if (storageStatus == COLLECTION_IO_ERROR) return "CHECK PAIRED SD CARD";
+  if (storageStatus == COLLECTION_CORRUPT) return "COLLECTION RECORD CORRUPT";
 #endif
   switch (lastResult.status) {
     case Status::ProvenanceUnknown: return "Verify the paired NVS and SD data";
+    case Status::CheckpointError: return "CHECKPOINT VERIFICATION FAILED";
+    case Status::OrphanCheckpoints:
+    case Status::ReferenceMismatch: return "SAVE CHECKPOINTS MISMATCH";
+    case Status::LegacyInvalid: return "LEGACY SAVE INVALID";
     case Status::OwnershipUnknown:
     case Status::OwnershipConflict: return "STORAGE MISMATCH";
     case Status::StorageRecoveryRequired: return "SAVE RECOVERY REQUIRED";

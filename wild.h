@@ -1,6 +1,9 @@
 #pragma once
 #include "authority_config.h"
 #include <Arduino.h>
+#include "dex.h"
+#include "items.h"
+#include "moves.h"
 #include <Preferences.h>
 
 #define WILD_MIN_MINUTES 20
@@ -39,4 +42,7 @@ private:
 
 extern WildScheduler wildScheduler;
 
-uint8_t wildCaptureChance(uint16_t hp, uint16_t maxHp);
+// Existing regional rarity values provide species difficulty. ITEM_NONE is
+// the scheduled encounter's free attempt, with standard ball strength.
+uint8_t wildCaptureChance(uint16_t hp, uint16_t maxHp, uint8_t rarity = R_COMUN,
+                          ItemKey ball = ITEM_NONE, uint8_t ailment = AIL_NONE);

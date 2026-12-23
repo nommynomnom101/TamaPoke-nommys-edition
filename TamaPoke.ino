@@ -47,23 +47,27 @@
 static bool normalBootConsent = false;
 static bool normalBootWaiting = false;
 static bool normalBootNvsFailed = false;
-static bool freshStartConfirm = false, freshStartFailed = false;
-static bool freshStartReleaseRequired = false;
+static bool resetMarkerFailed = false;
+static bool recoveryReleaseRequired = false;
+static bool playableRuntimeStarted = false;
+static uint32_t recoveryDeadline = 0;
+static uint32_t recoveryInterval = 500;
+static uint32_t recoveryAttempts = 0;
 #endif
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 #if TAMAPOKE_PERSONAL_TEST
-#define FW_VERSION "3.12-community-rc.4-personal"
+#define FW_VERSION "3.12-community-rc.5-personal"
 #else
-#define FW_VERSION "3.12-community-rc.4"
+#define FW_VERSION "3.12-community-rc.5"
 #endif
 #else
 #if TAMAPOKE_AUTHORITY_BOOT
-#define FW_VERSION "3.12-community-rc.4-authority"
+#define FW_VERSION "3.12-community-rc.5-authority"
 #else
-#define FW_VERSION "3.12-community-rc.4-legacy"
+#define FW_VERSION "3.12-community-rc.5-legacy"
 #endif
 #endif
 
@@ -190,11 +194,11 @@ bool menuOpen = false;
 // the centre, and sqrt(233^2 - 160^2) = 169 means it can only span y 64..402.
 #define MENU_W 320
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-#define MENU_Y 75
-#define MENU_H 316
+#define MENU_Y 104
+#define MENU_H 258
 #define MENU_ROW_H 52
 #define MENU_ROW_GAP 6
-#define MENU_ROWS 5
+#define MENU_ROWS 4
 enum class ItemView : uint8_t { Closed, Mart, Field, Battle };
 static void openItemShelf(ItemView view);
 static bool gymActionTap(int16_t x, int16_t y, int top);
@@ -463,6 +467,8 @@ static int regionPickTap(int16_t x, int16_t y, uint8_t mode);
 static void drawEggRegion();          // defined with the egg screen helpers
 static int eggRegionTap(int16_t x, int16_t y);
 static void drawBtlBack();
+static void btlFreeSprites();
+static void btlSyncLive();
 static void btlLinkPoll();   // defined with the battle code, called from render()
 static void btlSwitchTo(uint8_t i);
 static void btlResolve(uint8_t yourMove);
@@ -562,6 +568,7 @@ bool gShowAllAvatars = false;  // emulator screenshot aid, never set on hardware
 bool btlPetIn = false;       // was the live pet in the squad?
 uint8_t btlTrainGain = 0;    // what the win trained, for the win screen
 uint8_t btlTrainWhich = 0;
+uint16_t btlMoneyGain = 0;
 uint16_t btlExpGain = 0;     // battle EXP accepted by the live pet
 bool btlRewardsApplied = false;
 bool btlLink = false;      // this fight is against another device
@@ -621,7 +628,8 @@ uint8_t gymPage = 0;
 #define GYM_ROW_Y(i) (110 + (i) * 50)
 int8_t btlTrainer = -1;      // index into TRAINERS, -1 = a one-off fight
 bool btlHard = false;
-Combatant btlSquad[TRAINER_TEAM_MAX + 1];
+Combatant btlSquad[PARTY_SLOTS + 1];
+uint8_t btlSquadLevel[PARTY_SLOTS + 1];
 uint8_t btlSquadN = 0, btlSquadAt = 0;
 uint8_t btlFoeAt = 0;
 
@@ -648,7 +656,7 @@ int8_t btlSwapWho = -1;        // 0 = your side, 1 = the foe's, -1 = nothing due
 #define BTL_FAINT_MS 700
 #define BTL_ENTER_MS 420
 // battle menu: 0 = FIGHT/POKEMON, 1 = the moves, 2 = the switch list
-uint8_t btlMenu = 0;
+uint8_t btlMenu = 0, btlSwitchPage = 0;
 #define BTL_LUNGE_MS 260
 #define BTL_HIT_MS 420
 char btlMsg[6][40];
@@ -869,34 +877,27 @@ static void showGameplaySaveStatus() {
   gfx->setCursor(40, 170);
   gfx->print(gameplayPersistence.result().key ? gameplayPersistence.result().key : "Game data could not be opened safely.");
   gfx->setCursor(40, 205);
-  if (freshStartConfirm) {
-    gfx->print("ERASE OLD GAME DATA?");
-    gfx->setCursor(40, 225); gfx->print("Deletes Party, Box and all game progress.");
-    gfx->setCursor(40, 245); gfx->print("Artwork, device settings and RTC stay.");
-    gfx->setCursor(40, 285); gfx->print("Restart to cancel before erasing.");
-  } else if (normalBootWaiting) {
+  if (normalBootWaiting) {
     gfx->print(gameplayPersistence.needsPersonalConsent() ? "Create isolated test game?" : "Legacy game: conversion is available.");
   } else {
-    gfx->print("Restore matching SD/save, or start fresh.");
+    gfx->print("Checking save and paired SD card.");
+    gfx->setCursor(40, 225);
+    char status[48];
+    snprintf(status, sizeof(status), "Automatic retry %lu - every %lu ms",
+             (unsigned long)recoveryAttempts, (unsigned long)recoveryInterval);
+    gfx->print(status);
   }
-  if (!freshStartConfirm) {
-    gfx->drawRoundRect(52, 265, 362, 50, 12, RGB565_WHITE);
-    gfx->setTextSize(2);
-    const char *action = normalBootWaiting ? "CONVERT / CONTINUE" : "RESTART / RETRY";
-    gfx->setCursor(CX - (int)strlen(action) * 6, 274); gfx->print(action);
+  gfx->drawRoundRect(52, 265, 362, 50, 12, RGB565_WHITE);
+  gfx->setTextSize(2);
+  const char *action = normalBootWaiting ? "CONVERT / CONTINUE" : "RETRY NOW";
+  gfx->setCursor(CX - (int)strlen(action) * 6, 274); gfx->print(action);
+  if (normalBootWaiting) {
     gfx->setTextSize(1);
     gfx->setCursor(182, 298); gfx->print("Hold for 2 seconds");
   }
-  gfx->drawRoundRect(52, 335, 362, 60, 12, RGB565_WHITE);
-  gfx->setTextSize(2);
-  const char *erase = freshStartConfirm ? "ERASE OLD GAME DATA" : "START FRESH";
-  gfx->setCursor(CX - (int)strlen(erase) * 6, 346); gfx->print(erase);
-  gfx->setTextSize(1);
-  gfx->setCursor(freshStartConfirm ? 119 : 182, 376);
-  gfx->print(freshStartConfirm ? "Release, then hold again for 3 seconds" : "Hold for 3 seconds");
-  gfx->setCursor(116, 407); gfx->print("Needs writable SD. Keeps /mons assets.");
-  if (freshStartFailed) {
-    gfx->setCursor(146, 429); gfx->print("Reset incomplete: check SD/NVS");
+  if (resetMarkerFailed) {
+    gfx->setTextSize(1);
+    gfx->setCursor(100, 350); gfx->print("Prior reset marker needs service");
   }
   gfx->flush();
 }
@@ -1102,11 +1103,13 @@ void setup() {
 #if !TAMAPOKE_AUTHORITY_BOOT || TAMAPOKE_AUTHORITY_GAMEPLAY
 static void startPlayableRuntime() {
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  rtcBegin();
+  normalBootWaiting = false;
+  if (!playableRuntimeStarted) rtcBegin();
   loadRecoveryDeviceSettings();
   sdScanRegionArt();
   bootStage("asset scan");
 #if defined(ARDUINO_ARCH_ESP32)
+  normalBootNvsFailed = false;
   const auto sd = collection.inspectBootStorage();
   if (sd == COLLECTION_NOT_MOUNTED) {
     gameplayPersistence.admitNormalBoot();
@@ -1129,12 +1132,12 @@ static void startPlayableRuntime() {
   }
 #endif
   const int resetPending = gameResetPending();
-  if (resetPending < 0 || (resetPending && !gameReset())) {
-    freshStartFailed = true;
+  if (resetPending != 0) {
+    resetMarkerFailed = true;
     showGameplaySaveStatus();
     return;
   }
-  freshStartFailed = false;
+  resetMarkerFailed = false;
   const bool gameplayReady = gameplayPersistence.beginNormal(pet, rtcReadVerifiedEpoch,
       normalBootConsent,
 #if defined(ARDUINO_ARCH_ESP32)
@@ -1194,11 +1197,19 @@ static void startPlayableRuntime() {
   wildScheduler.begin(e);
 #endif
 
-  audioBegin();
-  bootStage("audio init");  // ES8311 + I2S + amplificador (suena un jingle de arranque)
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  pedometerBegin();
-  bootStage("pedometer init");
+  if (!playableRuntimeStarted) {
+    audioBegin();
+    bootStage("audio init");
+    pedometerBegin();
+    bootStage("pedometer init");
+    playableRuntimeStarted = true;
+  }
+  recoveryDeadline = recoveryAttempts = 0;
+  recoveryInterval = 500;
+#else
+  audioBegin();
+  bootStage("audio init");
 #endif
 
   lastInteract = millis();
@@ -1229,6 +1240,34 @@ void ensureMon() {
     if (!pmd.loaded) mon.load(pet.speciesId, pet.shiny);  // respaldo: B/N
   }
 }
+
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+static void retryGameplaySave(uint32_t now) {
+  if (sdBackupActive) return;
+  ++recoveryAttempts;
+  recoveryInterval = min<uint32_t>(5000, recoveryInterval * 2);
+  recoveryDeadline = now + recoveryInterval;
+  // A failed transaction may already be durable. Abandon the old battle/UI
+  // session and hydrate only the verified checkpoint; never replay UI actions.
+  if (battleOpen) {
+    btlFreeSprites();
+    audioMusic(MUS_NONE);
+    if (btlLink) lanLeave();
+  }
+  battleOpen = btlLink = wildOffer = false;
+  menuOpen = partyOpen = boxOpen = collectionOpen = gymOpen = pickOpen = lanOpen = false;
+  cardOpen = trainOpen = movePickOpen = galleryOpen = clockOpen = kbOpen = false;
+  gameOpen = sackOpen = spdOpen = playerOpen = exploreOpen = false;
+  itemView = ItemView::Closed;
+  gameplayPersistence.prepareRecoveryRetry();
+  const auto storage = collection.availability();
+  if (!sdReady || storage == COLLECTION_NOT_MOUNTED || storage == COLLECTION_IO_ERROR)
+    sdMount(true);
+  startPlayableRuntime();
+  if (!gameplayPersistence.canMutate()) recoveryDeadline = millis() + recoveryInterval;
+  else if (wasPressed) touchWakePending = true;
+}
+#endif
 
 void loop() {
   const uint32_t powerNow = millis();
@@ -1269,32 +1308,23 @@ void loop() {
         if (!down) touchWakePending = false;
         return;
       }
-      if (!down) freshStartReleaseRequired = false;
-      const bool resetZone = x >= 40 && x <= 426 && y >= 340 && y <= 395;
-      const bool actionZone = x >= 20 && x <= 446 && y >= 265 && y <= 315;
-      const uint8_t zone = resetZone ? 2 : actionZone ? 1 : 0;
-      if (zone != previousZone) heldSince = 0;
-      previousZone = zone;
-      if (!down || freshStartReleaseRequired || !(freshStartConfirm ? resetZone : (actionZone || resetZone))) heldSince = 0;
-      else if (!heldSince) heldSince = now;
-      else if (now - heldSince >= (resetZone ? 3000UL : 2000UL)) {
-        heldSince = 0;
-        freshStartReleaseRequired = true;
-        if (resetZone) {
-          if (!freshStartConfirm) freshStartConfirm = true;
-          else {
-#if defined(ARDUINO_ARCH_ESP32)
-            if (!armHybridNvs()) { freshStartFailed = true; showGameplaySaveStatus(); return; }
-#endif
-            if (gameReset(true)) ESP.restart();
-            freshStartFailed = true;
-          }
-          showGameplaySaveStatus();
-        } else if (normalBootWaiting) {
-          normalBootConsent = true;
-          startPlayableRuntime();
-        } else ESP.restart();
+      if (!down) recoveryReleaseRequired = false;
+      const bool actionZone = x >= 52 && x <= 414 && y >= 265 && y <= 315;
+      if (!down || !actionZone || recoveryReleaseRequired) heldSince = 0;
+      else {
+        if (!heldSince) heldSince = now;
+        if (!normalBootWaiting || now - heldSince >= 2000) {
+          recoveryReleaseRequired = true;
+          heldSince = 0;
+          if (normalBootWaiting) normalBootConsent = true;
+          retryGameplaySave(now);
+          return;
+        }
       }
+    }
+    if (!normalBootWaiting && !sdBackupActive) {
+      if (!recoveryDeadline) recoveryDeadline = now + recoveryInterval;
+      if (int32_t(now - recoveryDeadline) >= 0) retryGameplaySave(now);
     }
     delay(1);
     return;
@@ -1354,6 +1384,7 @@ void loop() {
     Serial.println(saved ? "POWER safety save committed" : "POWER safety save FAILED; recovery retained");
   }
   pet.update(now);
+  btlSyncLive();
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
   if (!gameplayPersistence.canMutate()) return;
 #endif
@@ -2213,9 +2244,9 @@ static void exploreTap(int16_t x, int16_t y) {
   // encounters stay at or above the player's level on this progression curve.
   const int roll = random(100);
   const uint8_t tier = roll < 1 ? R_LEGENDARIO : roll < 8 ? R_RARO : roll < 30 ? R_EVO : R_COMUN;
-  // Partial catalogs need no unrelated full-pack probes. Art preference is
-  // limited to eligible species of the resolved rarity.
-  const int16_t dex = pet.rollInRegion(exploreRegion, tier, sdSpeciesArtwork);
+  // The encounter roll is independent of optional art. The battle renderer
+  // already provides a fallback for any species.
+  const int16_t dex = pet.rollInRegion(exploreRegion, tier);
   const int level = pet.level() + (exploreHard ? random(3, 11) : random(-5, 6));
   startWildBattle(dex, min<int>(MAX_LEVEL, max<int>(1, level)));
   if (battleOpen) {
@@ -3131,19 +3162,14 @@ void onTap(int16_t x, int16_t y) {
       if (y < ry || y > ry + MENU_ROW_H) continue;
       sfxPlay(SFX_TAP);
       menuOpen = false;
-      if (i == 0) {
-#if TAMAPOKE_AUTHORITY_GAMEPLAY
-        gymOpen = true; gymPick = true; gymPage = 0; rpickPage = 0;
-#else
-        cardOpen = true; cardPage = 1;
-#endif
-      }
-      else if (i == 1) {
+      const int action = i + TAMAPOKE_AUTHORITY_GAMEPLAY;
+      if (action == 0) { cardOpen = true; cardPage = 1; }
+      else if (action == 1) {
         galleryOpen = true; galleryPick = true; rpickPage = 0; galleryDetail = 0;
         galleryFilter = GAL_ALL; galleryOrder = GAL_NUMBER; galleryInvalidate();
       }
-      else if (i == 2) { openClock(); }
-      else if (i == 3) {
+      else if (action == 2) { openClock(); }
+      else if (action == 3) {
         if (!pet.canRetireNow()) { sfxPlay(SFX_DENY); return; }
         choiceKind = 3; choiceUntil = timerDeadline(millis(), 12000);
       }
@@ -4683,6 +4709,36 @@ static void btlSyncSprite(uint8_t who, const Combatant &c) {
   if (btlPmd[who].load(c.dex, c.shiny)) btlPmdDex[who] = key;   // NOT (uint8_t): Hoenn runs past 255
 }
 
+static void btlSyncLive() {
+  // The live combatant follows progression. LAN uses the agreed wire
+  // snapshot, and gym combat retains its explicit difficulty cap.
+  if (!battleOpen || btlOver || btlLink || !btlPetIn || !btlSquadN || pet.isEgg()) return;
+  Combatant &live = btlSquadAt == 0 ? btlYou : btlSquad[0];
+  if (live.dex != pet.speciesId) return;
+  Combatant current;
+  btlSquadLevel[0] = pet.level();
+  uint8_t cap = MAX_LEVEL;
+  if (btlTrainer >= 0) {
+    cap = 1;
+    const Trainer &trainer = BTL_TRAINERS[btlTrainer];
+    for (uint8_t i = 0; i < trainer.count; ++i) cap = max(cap, trainer.team[i].level);
+  }
+  if (pet.level() > cap) {
+    Pet capped = pet;
+    capped.ageMinutes = (uint32_t)(cap - 1) * MINUTES_PER_LEVEL;
+    capped.battleExp = 0;
+    combatantFromPet(current, capped);
+  } else combatantFromPet(current, pet);
+  if (live.level == current.level && live.maxHp == current.maxHp &&
+      !memcmp(live.base, current.base, sizeof(live.base))) return;
+  const uint16_t missing = live.maxHp - live.hp;
+  live.hp = live.fainted() ? 0 : max<int>(1, current.maxHp - missing);
+  live.maxHp = current.maxHp;
+  live.level = current.level;
+  memcpy(live.base, current.base, sizeof(live.base));
+  if (btlSquadAt == 0) btlHpShown[0] = min(btlHpShown[0], live.maxHp);
+}
+
 static void btlFreeSprites() {
   for (int i = 0; i < 2; i++) { btlPmd[i].unload(); btlPmdDex[i] = 0; }
 }
@@ -4753,19 +4809,21 @@ static void buildSquad(uint8_t maxLvl, uint8_t maxCount, uint16_t mask) {
   btlSquadN = 0;
   btlSquadAt = 0;
   btlPetIn = false;
-  if (maxCount > TRAINER_TEAM_MAX) maxCount = TRAINER_TEAM_MAX;
+  if (maxCount > PARTY_SLOTS + 1) maxCount = PARTY_SLOTS + 1;
   if (!pet.isEgg() && btlSquadN < maxCount && (mask & 1)) {
     Pet tmp = pet;                       // a copy: the real pet is untouched
     if (maxLvl && tmp.level() > maxLvl) {
       tmp.ageMinutes = (uint32_t)(maxLvl - 1) * MINUTES_PER_LEVEL;
       tmp.battleExp = 0;
     }
+    btlSquadLevel[btlSquadN] = pet.level();
     combatantFromPet(btlSquad[btlSquadN++], tmp);
     btlPetIn = true;      // the training reward goes to whoever fought for it
   }
   for (int i = 0; i < PARTY_SLOTS && btlSquadN < maxCount; i++) {
     if (partySlotProfile(i).empty() || !(mask & (1 << (i + 1)))) continue;
     PartyMon m = partySlotProfile(i);
+    btlSquadLevel[btlSquadN] = m.level;
     if (maxLvl && m.level > maxLvl) m.level = maxLvl;
     combatantFromParty(btlSquad[btlSquadN++], m);
   }
@@ -4865,7 +4923,7 @@ void startTrainerBattle(uint8_t idx, bool hard) {
 void startBattle(int16_t dex, uint8_t lvl) {
   if (pet.isEgg() || pet.ceremony != CER_NONE) return;
   if (dex < 1 || dex > DEX_COUNT) return;
-  buildSquad(0, TRAINER_TEAM_MAX, 0xFFFF);
+  buildSquad(0, PARTY_SLOTS + 1, 0xFFFF);
   if (!btlSquadN) return;
   // The opponent is built through Pet so it gets the same stat formula and the
   // same learnset-driven moveset the player's creature does -- no special-cased
@@ -4905,7 +4963,7 @@ void startBattle(int16_t dex, uint8_t lvl) {
 
 void startWildBattle(int16_t dex, uint8_t lvl) {
   if (dex < 1 || dex > DEX_COUNT || pet.isEgg() || pet.ceremony != CER_NONE) return;
-  buildSquad(0, TRAINER_TEAM_MAX, 0xFFFF);
+  buildSquad(0, PARTY_SLOTS + 1, 0xFFFF);
   if (!btlSquadN) return;
 
   Pet foe;
@@ -5097,7 +5155,7 @@ static void btlFinish(bool won, bool draw) {
   btlWon = won && !draw;
   btlNewBadge = false;
   btlTrainGain = 0;
-  btlExpGain = 0;
+  btlExpGain = btlMoneyGain = 0;
   bool firstVictory = btlWon && btlTrainer >= 0 &&
                       !pet.hasBadge(btlRegion, btlTrainer, btlHard);
   if (firstVictory) {
@@ -5113,24 +5171,26 @@ static void btlFinish(bool won, bool draw) {
   }
   if (btlWon && btlWild && !btlWildRewarded) {
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-    if (btlExplore) {
-      if (!gameplayPersistence.settleExploreWin(btlPetIn, btlHard, btlExpGain, drops)) return;
-      btlWildRewarded = true;
-    } else
-#endif
+    if (!gameplayPersistence.settleWildWin(btlPetIn, btlExplore, btlHard, btlFoe.level,
+                                            btlExpGain, btlMoneyGain, drops)) return;
+    btlWildRewarded = true;
+#else
     if (btlPetIn) {
       btlExpGain = pet.awardBattleExp(BATTLE_EXP_WILD_NORMAL, true);
       btlWildRewarded = true;
     }
+#endif
   }
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  if ((firstVictory || btlTrainGain || (btlExpGain && !(btlWild && btlExplore))) && !pet.saveCritical()) {
+  if (btlWon && btlTrainer >= 0 && !btlLink &&
+      !gameplayPersistence.settleGymWin(pet, btlFoe.level, btlMoneyGain)) {
     pet = before;
     btlWon = false;
     btlNewBadge = false;
-    btlTrainGain = btlExpGain = 0;
+    btlTrainGain = btlExpGain = btlMoneyGain = 0;
     return;
   }
+  btlSyncLive();
   btlOver = true;
 #endif
   audioMusic(btlWon ? MUS_VICTORY : MUS_NONE);
@@ -5141,11 +5201,12 @@ static void btlFinish(bool won, bool draw) {
   if (btlLink) { btlSay("%s", btlWon ? T(S_BTL_WIN) : T(S_BTL_LOSE)); return; }
   if (btlWild) {
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-    if (btlWon && btlExplore) btlMsgCount = 0;  // Fit the complete settlement in the result panel.
+    if (btlWon) btlMsgCount = 0;  // Fit the complete settlement in the result panel.
 #endif
     btlSay("%s", btlWon ? T(S_BTL_WIN) : T(S_BTL_LOSE));
     if (btlExpGain) btlSay(T(S_WIN_EXP_FMT), btlExpGain);
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
+    if (btlWon) btlSay("POKEDOLLARS +%u", btlMoneyGain);
     if (drops[0]) {
       btlSay("BAG +%s%s%s", ITEMS[drops[0]].name, drops[1] ? ", " : "", ITEMS[drops[1]].name);
       if (drops[2]) btlSay("BAG +%s", ITEMS[drops[2]].name);
@@ -5224,11 +5285,13 @@ static void btlResolve(uint8_t yourMove) {
   uint8_t mb = youFirst ? foeMove : yourMove;
 
   uint16_t hp0You = btlYou.hp, hp0Foe = btlFoe.hp;
-  battleAct(*a, *b, ma, lg);
+  if (ma) battleAct(*a, *b, ma, lg);
+  else { lg = TurnLog{}; lg.skipped = true; }
   btlNarrate(*a, *b, lg);
   if (lg.damage && !lg.hurtSelf) btlLungeUntil[a == &btlYou ? 0 : 1] = timerDeadline(now, BTL_LUNGE_MS);
   if (!b->fainted()) {
-    battleAct(*b, *a, mb, lg);
+    if (mb) battleAct(*b, *a, mb, lg);
+    else { lg = TurnLog{}; lg.skipped = true; }
     btlNarrate(*b, *a, lg);
     if (lg.damage && !lg.hurtSelf)
       btlLungeUntil[b == &btlYou ? 0 : 1] = now + BTL_LUNGE_MS + BTL_LUNGE_MS;
@@ -5259,11 +5322,20 @@ static void btlHpBar(int x, int y, int w, const Combatant &c, uint16_t shown) {
 static void btlSide(int tx, int ty, int sx, int sy, const Combatant &c, uint8_t who) {
   // the scenes are busy, so the name and bar sit on their own plate rather
   // than fighting the artwork for contrast
-  int ph = (who == 0) ? 54 : 40;
+  int ph = (who == 0) ? 64 : 40;
   gfx->fillRoundRect(tx - 8, ty - 8, 158, ph, 8, UI_BG_DAY);
   gfx->drawRoundRect(tx - 8, ty - 8, 158, ph, 8, UI_INK);
   char l[28];
-  snprintf(l, sizeof(l), "%s Lv.%u", c.name, c.level);
+  if (who == 0 && btlTrainer >= 0 && btlSquadLevel[btlSquadAt] != c.level) {
+    const uint8_t stored = btlSquadAt == 0 && btlPetIn ? pet.level() : btlSquadLevel[btlSquadAt];
+    snprintf(l, sizeof(l), "%s Lv.%u", c.name, stored);
+    gfx->setTextColor(UI_INK);
+    gfx->setTextSize(1);
+    gfx->setCursor(tx, ty + 39);
+    char cap[20];
+    snprintf(cap, sizeof(cap), "Gym cap Lv.%u", c.level);
+    gfx->print(cap);
+  } else snprintf(l, sizeof(l), "%s Lv.%u", c.name, c.level);
   gfx->setTextColor(UI_INK);
   gfx->setTextSize(1);
   gfx->setCursor(tx, ty);
@@ -5424,7 +5496,15 @@ void renderWin() {
   gfx->print(l);
 
   // what the win was worth beyond the badge
-  int rewardY = 338;
+  int rewardY = 330;
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  snprintf(l, sizeof(l), "POKEDOLLARS +%u", btlMoneyGain);
+  gfx->setTextColor(UI_BAR_OK);
+  gfx->setTextSize(1);
+  gfx->setCursor(CX - (int)strlen(l) * 3, rewardY);
+  gfx->print(l);
+  rewardY += 12;
+#endif
   if (btlExpGain) {
     snprintf(l, sizeof(l), T(S_WIN_EXP_FMT), btlExpGain);
     gfx->setTextColor(UI_BAR_OK);
@@ -5488,8 +5568,8 @@ void renderBattle() {
     gfx->drawRoundRect(BTL_GRID_X, BTL_GRID_Y, 328, BTL_CELL_H * 2 + 8, 12, UI_INK);
     gfx->setTextColor(UI_INK);
     gfx->setTextSize(1);
-    for (uint8_t i = 0; i < btlMsgCount && i < 4; i++) {
-      gfx->setCursor(CX - (int)strlen(btlMsg[i]) * 3, BTL_GRID_Y + 14 + i * 18);
+    for (uint8_t i = 0; i < btlMsgCount && i < 5; i++) {
+      gfx->setCursor(CX - (int)strlen(btlMsg[i]) * 3, BTL_GRID_Y + 9 + i * 15);
       gfx->print(btlMsg[i]);
     }
     gfx->setTextColor(UI_TRACK);
@@ -5540,10 +5620,28 @@ void renderBattle() {
     }
     }
   } else if (btlMenu == 2) {
-    drawBtlBack();
+    if (btlSquadN <= 4) drawBtlBack();
+    else {
+      const int x[3] = {101, 181, 289};
+      const int w[3] = {76, 104, 76};
+      const char *label[3] = {"<", T(S_BACK), ">"};
+      for (uint8_t i = 0; i < 3; ++i) {
+        gfx->fillRoundRect(x[i], 376, w[i], BTL_BACK_H, 10, UI_WHITE);
+        gfx->drawRoundRect(x[i], 376, w[i], BTL_BACK_H, 10, UI_INK);
+        const int textSize = strlen(label[i]) * 12 <= w[i] - 8 ? 2 : 1;
+        gfx->setTextSize(textSize); gfx->setTextColor(UI_INK);
+        gfx->setCursor(x[i] + (w[i] - strlen(label[i]) * 6 * textSize) / 2,
+                       376 + (BTL_BACK_H - 8 * textSize) / 2);
+        gfx->print(label[i]);
+      }
+      gfx->setTextSize(1);
+      gfx->setCursor(CX - 9, BTL_GRID_Y - 11); gfx->print(btlSwitchPage ? "2/2" : "1/2");
+    }
     // who to bring on instead; the current one and anything fainted is inert
-    for (uint8_t i = 0; i < btlSquadN && i < 4; i++) {
-      int x = BTL_CELL_X(i), y = BTL_CELL_Y(i);
+    for (uint8_t cell = 0; cell < 4; ++cell) {
+      const uint8_t i = btlSwitchPage * 4 + cell;
+      if (i >= btlSquadN) break;
+      int x = BTL_CELL_X(cell), y = BTL_CELL_Y(cell);
       const Combatant &m = (i == btlSquadAt) ? btlYou : btlSquad[i];
       bool usable = (i != btlSquadAt) && !m.fainted();
       gfx->fillRoundRect(x, y, BTL_CELL_W, BTL_CELL_H, 10, usable ? UI_BG_DAY : UI_TRACK);
@@ -5551,7 +5649,9 @@ void renderBattle() {
       gfx->setTextColor(usable ? UI_INK : 0x8410);
       gfx->setTextSize(1);
       gfx->setCursor(x + 10, y + 10);
-      gfx->print(m.name);
+      char name[28];
+      snprintf(name, sizeof(name), "%s Lv.%u", m.name, m.level);
+      gfx->print(name);
       char hp[20];
       snprintf(hp, sizeof(hp), "%u/%u", m.hp, m.maxHp);
       gfx->setCursor(x + 10, y + 28);
@@ -5690,7 +5790,7 @@ static void btlCatch(ItemKey ball = ITEM_NONE) {
 #else
 static void btlCatch() {
 #endif
-  if (!btlWild || btlOver || btlCaptured) return;
+  if (!btlWild || btlOver || btlCaptured || btlFoe.fainted() || btlYou.fainted()) return;
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
   if (!gameplayPersistence.canMutate()) return;
   if (btlCaptureRolled) ball = btlCaptureBall;
@@ -5715,11 +5815,13 @@ static void btlCatch() {
 #else
   if (!btlCaptureId) {
 #endif
-    uint8_t chance = wildCaptureChance(btlFoe.hp, btlFoe.maxHp);
+    uint8_t chance = wildCaptureChance(btlFoe.hp, btlFoe.maxHp, DEX_TBL[btlFoe.dex].rarity,
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-    if (ball != ITEM_NONE) chance = ball == IT_MASTERBALL ? 100
-      : min<uint16_t>(95, static_cast<uint16_t>(chance) * ITEMS[ball].amount / 100);
+                                      ball,
+#else
+                                      ITEM_NONE,
 #endif
+                                      btlFoe.ailment);
     if (chance < 100 && random(100) >= chance) {
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
       if (ball != ITEM_NONE && !gameplayPersistence.spendBattleItem(ball)) return;
@@ -5855,7 +5957,7 @@ void battleTap(int16_t x, int16_t y) {
 #endif
         return;
       }
-      if (btlCellHit(2, x, y)) { sfxPlay(SFX_TAP); btlMenu = 2; return; }
+      if (btlCellHit(2, x, y)) { sfxPlay(SFX_TAP); btlSwitchPage = 0; btlMenu = 2; return; }
       if (btlCellHit(3, x, y)) { btlRun(); return; }
       return;
     }
@@ -5865,14 +5967,22 @@ void battleTap(int16_t x, int16_t y) {
       btlMenu = 1;                       // FIGHT
       return;
     }
-    if (btlCellHit(2, x, y)) { sfxPlay(SFX_TAP); btlMenu = 2; return; }
+    if (btlCellHit(2, x, y)) { sfxPlay(SFX_TAP); btlSwitchPage = 0; btlMenu = 2; return; }
     if (btlCellHit(3, x, y)) { btlRun(); return; }
     return;
   }
   if (btlMenu == 2) {
-    if (btlBackTap(x, y)) return;
-    for (uint8_t i = 0; i < btlSquadN && i < 4; i++) {
-      if (!btlCellHit(i, x, y)) continue;
+    if (btlSquadN <= 4 && btlBackTap(x, y)) return;
+    if (btlSquadN > 4 && y >= 376 && y <= 376 + BTL_BACK_H) {
+      if (x >= 101 && x <= 177) btlSwitchPage = 0;
+      else if (x >= 181 && x <= 285) btlMenu = 0;
+      else if (x >= 289 && x <= 365) btlSwitchPage = 1;
+      sfxPlay(SFX_TAP);
+      return;
+    }
+    for (uint8_t cell = 0; cell < 4; ++cell) {
+      const uint8_t i = btlSwitchPage * 4 + cell;
+      if (i >= btlSquadN || !btlCellHit(cell, x, y)) continue;
       const Combatant &m = (i == btlSquadAt) ? btlYou : btlSquad[i];
       if (i == btlSquadAt || m.fainted()) { sfxPlay(SFX_DENY); return; }
       sfxPlay(SFX_TAP);
@@ -7019,12 +7129,8 @@ void renderCard() {
 
 // Row labels are built fresh each frame because two of them carry live counts.
 void menuRowLabel(int i, char *out, size_t n) {
-  switch (i) {
-#if TAMAPOKE_AUTHORITY_GAMEPLAY
-    case 0: snprintf(out, n, "GYM BATTLE"); break;
-#else
+  switch (i + TAMAPOKE_AUTHORITY_GAMEPLAY) {
     case 0: snprintf(out, n, "%s", T(S_STATS)); break;
-#endif
     case 1: snprintf(out, n, T(S_POKEDEX_FMT), pet.registeredCount(), DEX_COUNT); break;
     case 2: snprintf(out, n, "%s", T(S_SETTINGS)); break;
     case 3: snprintf(out, n, "%s", T(S_RETIRE)); break;
@@ -7044,7 +7150,7 @@ void drawMenu() {
   for (int i = 0; i < MENU_ROWS; i++) {
     int y = MENU_ROW_Y(i);
     bool close = (i == MENU_ROWS - 1);
-    bool dead = (i == 3 && !pet.canRetireNow());   // an egg or a companion
+    bool dead = (i + TAMAPOKE_AUTHORITY_GAMEPLAY == 3 && !pet.canRetireNow());   // an egg or a companion
     gfx->fillRoundRect(MENU_X + 18, y, MENU_W - 36, MENU_ROW_H, 12,
                        close || dead ? UI_TRACK : UI_BG_DAY);
     gfx->drawRoundRect(MENU_X + 18, y, MENU_W - 36, MENU_ROW_H, 12, UI_INK);
@@ -7059,11 +7165,10 @@ void drawMenu() {
 
 // ---------- training submenu (5th icon) ----------
 
-// Bars here show progress toward the IV-capped ceiling, not a raw stat: 100%
-// means this individual cannot train the stat any higher, which is the whole
-// point of trMaxFor() gating training by IV.
+// Bars and numbers measure the current prestige stage's unlocked capacity.
+// Older saves may already have training above that capacity.
 static uint8_t trainPct(uint8_t cur, uint8_t cap) {
-  return cap ? (uint8_t)((uint16_t)cur * 100 / cap) : 0;
+  return cap ? min<uint16_t>(100, (uint16_t)cur * 100 / cap) : 0;
 }
 
 void renderTrain() {
@@ -7094,7 +7199,6 @@ void renderTrain() {
 
   const char *lbl[3] = { T(S_TR_ATK), T(S_TR_SPE), T(S_TR_DEF) };
   uint8_t cur[3] = { pet.trAtk, pet.trSpe, pet.trDef };
-  uint8_t cap[3] = { pet.trMaxAtk(), pet.trMaxSpe(), pet.trMaxDef() };
   uint8_t unlocked[3] = { pet.trainingCapAtk(), pet.trainingCapSpe(),
                           pet.trainingCapDef() };
 
@@ -7108,13 +7212,13 @@ void renderTrain() {
     gfx->setTextSize(2);
     gfx->setCursor(TRAIN_X + 32, y + 10);
     gfx->print(lbl[i]);
-    char amount[12];
-    snprintf(amount, sizeof(amount), "%u/%u", cur[i], unlocked[i]);
+    const uint8_t pct = trainPct(cur[i], unlocked[i]);
+    char amount[24];
+    snprintf(amount, sizeof(amount), "%u/%u (%u%%)", cur[i], unlocked[i], pct);
     gfx->setTextSize(1);
     gfx->setCursor(TRAIN_X + TRAIN_W - 34 - (int)strlen(amount) * 6, y + 12);
     gfx->print(amount);
 
-    uint8_t pct = trainPct(cur[i], cap[i]);
     int bx = TRAIN_X + 32, bw = TRAIN_W - 64, bh = 12, by = y + 34;
     gfx->fillRoundRect(bx, by, bw, bh, 4, UI_TRACK);
     int fw = (bw - 4) * pct / 100;
@@ -8039,9 +8143,15 @@ void drawHeader(const char *name, uint16_t nameColor, const char *msg) {
     gfx->setCursor(CX - 27, 32); gfx->print("tap: MENU");
   }
 #endif
-  gfx->setTextColor(nameColor);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(name) * 9, 52);
+  // Keep the name and level on a contrasting plate inside the round bezel.
+  // Longer nicknames and level 100 use a smaller font, without truncation.
+  const int size = strlen(name) * 18 <= 256 ? 3 : 2;
+  const int width = strlen(name) * 6 * size;
+  gfx->fillRoundRect(CX - width / 2 - 6, 48, width + 12, 8 * size + 8, 5,
+                     gNight ? UI_BG_NIGHT : UI_WHITE);
+  gfx->setTextColor(gNight ? UI_INK_NIGHT : UI_INK);
+  gfx->setTextSize(size);
+  gfx->setCursor(CX - width / 2, 52);
   gfx->print(name);
   gfx->setTextColor(inkColor());
   gfx->setTextSize(2);

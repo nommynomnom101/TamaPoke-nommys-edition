@@ -91,11 +91,26 @@ bool WildScheduler::recover(uint32_t nowEpoch, uint32_t nowMs) {
   return schedule(nowEpoch);
 }
 
-uint8_t wildCaptureChance(uint16_t hp, uint16_t maxHp) {
-  if (!maxHp) return 0;
-  if (hp > maxHp) hp = maxHp;
-  // 20% at full health, rising linearly to almost 80% at one HP.
-  uint32_t missing = maxHp - hp;
-  uint32_t chance = 20 + missing * 60UL / maxHp;
-  return chance > 80 ? 80 : (uint8_t)chance;
+uint8_t wildCaptureChance(uint16_t hp, uint16_t maxHp, uint8_t rarity, ItemKey ball, uint8_t ailment) {
+  if (!hp || !maxHp || rarity > R_LEGENDARIO) return 0;
+  if (ball == IT_MASTERBALL) return 100;
+  if (ball != ITEM_NONE && !itemIsBall(ball)) return 0;
+  // Piecewise linear curves at 0, 10, 25, 50, 75 and 100% remaining HP.
+  // Evolved species are intermediate, rare and legendary species harder.
+  static const uint8_t health[] = {0, 10, 25, 50, 75, 100};
+  static const uint8_t chance[][6] = {
+    {60, 50, 38, 22, 12, 7}, {85, 75, 60, 40, 25, 15},
+    {35, 25, 15, 8, 4, 2}, {15, 10, 6, 3, 2, 1}
+  };
+  uint32_t remaining = min<uint32_t>(10000, (uint32_t)hp * 10000 / maxHp);
+  uint8_t i = 0;
+  while (i < 4 && remaining > health[i + 1] * 100U) ++i;
+  const uint32_t span = (health[i + 1] - health[i]) * 100U;
+  const uint32_t upper = health[i + 1] * 100U;
+  const uint32_t base = chance[rarity][i + 1] * 100U +
+      (chance[rarity][i] - chance[rarity][i + 1]) * (upper - remaining) * 100U / span;
+  const uint32_t multiplier = ball == ITEM_NONE ? 100 : ITEMS[ball].amount;
+  const uint32_t status = (ailment == AIL_SLEEP || ailment == AIL_FREEZE) ? 150
+                        : (ailment == AIL_PARA || ailment == AIL_BURN || ailment == AIL_POISON) ? 125 : 100;
+  return min<uint32_t>(95, (base * multiplier * status + 500000) / 1000000);
 }

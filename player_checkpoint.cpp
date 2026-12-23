@@ -21,7 +21,7 @@ static_assert(DEX_COUNT == 809 && REGION_COUNT == V1_REGIONS && REGION_ALL == 7 
               "Map game data explicitly when extending TPPL v1");
 
 bool valid(const PlayerState &s) {
-  if (s.economy.wallet > WALLET_CAP || s.economy.wallet > s.economy.steps || s.economy.bag[ITEM_NONE]) return false;
+  if (s.economy.wallet > WALLET_CAP || s.economy.bag[ITEM_NONE]) return false;
   for (uint8_t count : s.economy.bag) if (count > BAG_STACK_MAX) return false;
   return s.avatar < 8 && s.region < V1_REGIONS && s.language < 6 && s.volume <= 10 &&
          s.trainerName[PLAYER_NAME_BYTES - 1] == 0 &&

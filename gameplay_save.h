@@ -52,7 +52,10 @@ public:
   bool buyItem(ItemKey item);
   bool spendBattleItem(ItemKey item);
   bool useTrainingItem(ItemKey item);
-  bool settleExploreWin(bool rewardActive, bool hard, uint16_t &exp, ItemKey (&drops)[3]);
+  bool settleWildWin(bool rewardActive, bool explore, bool hard, uint8_t foeLevel,
+                     uint16_t &exp, uint16_t &money, ItemKey (&drops)[3]);
+  bool settleGymWin(const Pet &candidate, uint8_t foeLevel, uint16_t &money);
+  void prepareRecoveryRetry();
   bool endingInProgress() const { return endingTransaction && !failed; }
   bool startEnding(Pet &pet, Ending ending, bool earlyRetire = false);
   bool finishEnding(Pet &pet);
@@ -82,6 +85,7 @@ private:
   PartyMon partyProfiles[PARTY_SLOTS];
   PlayerEconomy economy;
   uint32_t endingTransaction = 0;
+  bool existingSaveSeen = false;
 #endif
 
   SaveAuthority authority;

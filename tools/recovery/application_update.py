@@ -27,8 +27,8 @@ VERSIONS = {
     "3.12-stabilization-test-1": "Personal",
     "3.12-stabilization-5": "Hybrid",
     "3.12-stabilization-test-3": "Personal",
-    **{f"3.12-community-rc.{n}": "Hybrid" for n in (3, 4)},
-    **{f"3.12-community-rc.{n}-personal": "Personal" for n in (3, 4)},
+    **{f"3.12-community-rc.{n}": "Hybrid" for n in (3, 4, 5)},
+    **{f"3.12-community-rc.{n}-personal": "Personal" for n in (3, 4, 5)},
 }
 
 
@@ -221,9 +221,11 @@ def plan(backup, source, target, inspector):
     manifest, flash = verify_backup(backup)
     old, new = firmware(source, allow_package=True), firmware(target)
     require(old["mode"] == new["mode"], "Standard/Personal conversion is not an update")
-    # This is a forward update into the reviewed consolidation candidate only.
-    # A rollback after gameplay requires separate save-schema verification.
-    require(new["version"].startswith("3.12-community-rc.4"), "Unsupported target release")
+    # Forward updates only. RC4 cannot read an RC5 wallet above lifetime steps.
+    target_rc5 = new["version"].startswith("3.12-community-rc.5")
+    target_rc4 = new["version"].startswith("3.12-community-rc.4")
+    require(target_rc5 or (target_rc4 and not old["version"].startswith("3.12-community-rc.5")),
+            "Unsupported target release or RC5 downgrade")
     require(old["table"] == new["table"] and old["boot"] == new["boot"],
             "Bootloader or partition change")
     require(flash[:len(old["boot"])] == old["boot"], "Installed bootloader differs")

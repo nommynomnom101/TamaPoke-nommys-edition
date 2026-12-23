@@ -147,7 +147,7 @@ struct SdThumbs {
 extern SdThumbs thumbs;
 
 bool sdBegin();                 // monta la SD (SDMMC 1-bit), true si hay tarjeta
-bool sdMount();                 // mount without formatting, mkdir, probes or recovery
+bool sdMount(bool remount = false);                 // mount without formatting, mkdir, probes or recovery
 // The three species sdScanRegionArt() looks for to decide a region's pack is on
 // the card. Inline and free of any SD dependency so the tests can check them --
 // A PROBE MUST LAND ON A SPECIES THAT IS ACTUALLY PACKED. Alola's midpoint is

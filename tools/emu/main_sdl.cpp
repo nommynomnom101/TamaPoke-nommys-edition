@@ -212,6 +212,8 @@ void nvsSave(const char *path) {
 // the sketch
 void emuSetSpriteDir(const char *);
 void startBattle(int16_t dex, uint8_t lvl);
+void startWildBattle(int16_t dex, uint8_t lvl);
+void battleTap(int16_t x, int16_t y);
 extern Combatant btlYou, btlFoe;
 extern uint32_t btlLungeUntil[2], btlHitUntil[2];
 extern uint8_t btlMenu;
@@ -539,6 +541,7 @@ int main(int argc, char **argv) {
       if (pet.isEgg()) return 1;
       pet.feedCandy();
       if (!pet.saveCritical()) return 1;
+      render();
       if (!strcmp(shot, "mart")) {
         gameplayPersistence.recordSteps(240);
         onSwipe(-1); onSwipe(-1);
@@ -548,6 +551,33 @@ int main(int argc, char **argv) {
       else if (!strcmp(shot, "explore")) { onSwipe(1); onTap(301, 358); }
       else if (!strcmp(shot, "gyms")) { onSwipe(1); }
       else if (!strcmp(shot, "battle-art")) startBattle(9, 5);
+      else if (!strcmp(shot, "battle-level") || !strcmp(shot, "home-level")) {
+        pet.ageMinutes = 49 * MINUTES_PER_LEVEL;
+        pet.battleExp = 0;
+        if (!strcmp(shot, "battle-level")) startWildBattle(10, 7);
+      } else if (!strcmp(shot, "battle-reward")) {
+        startWildBattle(10, 1);
+        btlFoe.hp = 1;
+        memset(btlFoe.moves, 0, sizeof(btlFoe.moves));
+        btlYou.moves[0] = MV_TACKLE;
+        battleTap(130, 292); battleTap(130, 292);
+      } else if (!strcmp(shot, "training-max")) {
+        pet.ageMinutes = 99 * MINUTES_PER_LEVEL;
+        pet.battleExp = 0;
+        pet.trAtk = pet.trMaxAtk(); pet.trDef = pet.trMaxDef(); pet.trSpe = pet.trMaxSpe();
+        trainOpen = true;
+      } else if (!strcmp(shot, "battle-switch-2")) {
+        for (uint8_t i = 0; i < PARTY_SLOTS; ++i) {
+          PartyMon mon; mon.dex = 10 + i; mon.level = 9 + i;
+          mon.ivAtk = mon.ivDef = mon.ivSpe = mon.ivHp = 20;
+          mon.moves[0] = MV_TACKLE;
+          uint64_t id = 0;
+          uint16_t exp = 0;
+          if (!gameplayPersistence.captureWild(mon, id, false, exp)) return 1;
+        }
+        startWildBattle(25, 9);
+        battleTap(130, 345); battleTap(325, 397);
+      }
       else if (!strcmp(shot, "trial-art")) {
         playerOpen = true; playerPage = 6;
         for (uint8_t i=0; i<TRAINER_GYMS; ++i) pet.winBadge(6,i,false);

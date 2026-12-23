@@ -46,11 +46,29 @@ int main(){
   g_ms=WILD_RETRY_MS;
   ck(transient.recover(now,g_ms),"scheduler recovers at the bounded retry");
 
-  ck(wildCaptureChance(100,100)==20,"full-health capture chance is 20 percent");
-  ck(wildCaptureChance(50,100)==50,"half health improves capture chance");
+  ck(wildCaptureChance(100,100)==15,"full-health common capture chance is 15 percent");
+  ck(wildCaptureChance(50,100)==40,"half health improves capture chance");
   ck(wildCaptureChance(1,100)>wildCaptureChance(50,100),
      "very low health improves it further");
   ck(wildCaptureChance(0,0)==0,"invalid HP input fails safely");
+  const uint8_t hp[] = {100,75,50,25,10,1};
+  const uint8_t tiers[] = {R_COMUN,R_EVO,R_RARO,R_LEGENDARIO};
+  const uint8_t targets[][6] = {{15,25,40,60,75,84},{7,12,22,38,50,59},
+                                {2,4,8,15,25,34},{1,2,3,6,10,15}};
+  g_seed = 12345;
+  for (int t=0;t<4;++t) for (int h=0;h<6;++h) {
+    const auto chance = wildCaptureChance(hp[h],100,tiers[t],IT_POKEBALL);
+    ck(chance == targets[t][h],"capture probability matches curve");
+    int wins=0;
+    for (int trial=0;trial<10000;++trial) wins += random(100) < chance;
+    printf("SIM tier=%u hp=%u chance=%u actual=%.2f%%\n",tiers[t],hp[h],chance,wins/100.0);
+    ck(abs(wins - chance*100) < 180,"seeded capture rate within 1.8 percentage points");
+  }
+  ck(wildCaptureChance(0,100,R_COMUN,IT_MASTERBALL)==0,"fainted Pokemon cannot be captured even with Master Ball");
+  ck(wildCaptureChance(100,100,R_RARO,IT_ULTRABALL)>wildCaptureChance(100,100,R_RARO,IT_POKEBALL),
+     "better ball improves chance");
+  ck(wildCaptureChance(50,100,R_COMUN,IT_POKEBALL,AIL_SLEEP)>wildCaptureChance(50,100),
+     "status improves chance");
   printf("%s\n",bad?"FAILURES":"all good");
   return bad?1:0;
 }
