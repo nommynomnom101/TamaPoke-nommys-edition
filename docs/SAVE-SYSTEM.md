@@ -21,4 +21,7 @@ Previously interrupted reset markers require service.
 These safeguards are not a data-loss warranty. SD failure, NVS corruption,
 incompatible partitions or unverified upgrades remain risks. Keep verified copies
 of BOTH flash/NVS and SD, and never post actual saves or identifiers in bug reports.
-Frozen storage exists; autonomous Farm growth/production is not implemented here.
+The [Farm candidate](FARM.md) adds a v3 player and v3 authority intent on first use.
+The same checkpoint commits plots, berry stock, wallet and care together. Assignments
+hold stable IDs only. Inactive Pokémon remain frozen. Preserve the matching pre-Farm
+flash and SD pair. RC5 readers reject Farm saves.

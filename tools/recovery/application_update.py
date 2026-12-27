@@ -23,6 +23,8 @@ OTA = 0xe000
 FQBN = ("esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,"
         "PSRAM=opi,PartitionScheme=app3M_fat9M_16MB")
 VERSIONS = {
+    "3.12-farm-rc.1": "Hybrid",
+    "3.12-farm-rc.1-personal": "Personal",
     "3.12-stabilization-1": "Hybrid",
     "3.12-stabilization-test-1": "Personal",
     "3.12-stabilization-5": "Hybrid",
@@ -221,10 +223,14 @@ def plan(backup, source, target, inspector):
     manifest, flash = verify_backup(backup)
     old, new = firmware(source, allow_package=True), firmware(target)
     require(old["mode"] == new["mode"], "Standard/Personal conversion is not an update")
+    # A Farm player or replay intent is larger than the older reader limits.
+    target_farm = new["version"].startswith("3.12-farm-rc.1")
+    require(target_farm or not old["version"].startswith("3.12-farm-rc.1"),
+            "Farm downgrade requires restoring the complete matched pre-Farm backup")
     # Forward updates only. RC4 cannot read an RC5 wallet above lifetime steps.
     target_rc5 = new["version"].startswith("3.12-community-rc.5")
     target_rc4 = new["version"].startswith("3.12-community-rc.4")
-    require(target_rc5 or (target_rc4 and not old["version"].startswith("3.12-community-rc.5")),
+    require(target_farm or target_rc5 or (target_rc4 and not old["version"].startswith("3.12-community-rc.5")),
             "Unsupported target release or RC5 downgrade")
     require(old["table"] == new["table"] and old["boot"] == new["boot"],
             "Bootloader or partition change")

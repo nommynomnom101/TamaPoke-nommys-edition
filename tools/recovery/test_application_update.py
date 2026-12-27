@@ -75,6 +75,15 @@ def exercise(args, directory):
     manifest, flash, old, new, selection = inspect()
     assert selection["slot"] == "app1" and int(selection["offset"], 16) == offset
     print("PASS exact source, full partition table, OTA slot 1, paired read-only save admission")
+    if target["version"].startswith("3.12-farm-") and not source["version"].startswith("3.12-farm-"):
+        with patch("application_update.firmware", side_effect=[target, source]):
+            try:
+                inspect()
+            except ValueError as error:
+                assert "Farm downgrade" in str(error)
+                print("PASS protected Farm to earlier firmware downgrade")
+            else:
+                raise AssertionError("Downgrade accepted")
     slot0 = bytearray(image)
     slot0[0xe000:0x10000] = b"\xff"*0x2000
     slot0[0x10000:0x10000+len(source["data"])] = source["data"]

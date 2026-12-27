@@ -13,7 +13,7 @@ Choose **Code → Download ZIP** on GitHub and extract it. Name the folder conta
 
 ```powershell
 python tools/generate_preview_assets.py --check
-powershell -ExecutionPolicy Bypass -File tools/build-esp32.ps1 -Mode Hybrid
+pwsh -ExecutionPolicy Bypass -File tools/build-esp32.ps1 -Mode Hybrid
 ```
 
 The script stages only root firmware files, writes ignored build output, and only
@@ -26,11 +26,21 @@ Legacy and Personal remain developer configurations, with distinct version label
 Personal uses separate storage namespaces and is not a migration mechanism.
 The Standard compiled images are under `build/hybrid-rc-final-esp32/`.
 Build the isolated Personal configuration with
-`powershell -ExecutionPolicy Bypass -File tools/build-esp32.ps1 -Mode Personal`.
+`pwsh -ExecutionPolicy Bypass -File tools/build-esp32.ps1 -Mode Personal`.
 Its output is `build/hybrid-personal-esp32/`. Both use the same 3 MiB application partition. See
 [installation](INSTALLATION.md) for the spare-board first-install procedure and
 the separate requirements for updating an existing game.
 
+To stage local Farm archives after both builds and the tests, run the following
+from a clean, committed Farm checkout. Choose an unused output directory.
+The script checks the staged sources, profile, linked safeguards, image format,
+partitions, hashes and archive contents. It does not publish or flash anything.
+
+```powershell
+python tools/package_farm.py --hybrid build/hybrid-rc-final-esp32 --personal build/hybrid-personal-esp32 --output build/farm-candidate
+```
+
+Use PowerShell 7 (`pwsh`) for the build helper when the Windows profile path contains spaces.
 Native tests require Visual Studio 2022 C++ Build Tools, x64 Developer PowerShell:
 
 ```powershell

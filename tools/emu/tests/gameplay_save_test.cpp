@@ -2752,6 +2752,7 @@ int main(int argc, char **argv) {
   farmInterruptions();
   farmDamageAndLimits();
   farmStorageAndBalance();
+  farmClocks();
   martAndBag();
   battleEconomyRegression();
   economyPowerCuts();

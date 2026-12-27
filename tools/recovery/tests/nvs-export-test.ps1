@@ -139,3 +139,20 @@ if ([BitConverter]::ToString($mixedEconomy.Bytes, 0, $economyBody.Count) -cne
   throw 'Did not preserve the v1 player generation, v2 player generation and v2 authority intent'
 }
 Write-Host 'PASS mixed player generations and v2 economy authority intent'
+
+$farmBody = [Collections.Generic.List[byte]]::new()
+$farmBody.AddRange([byte[]](84, 75, 80, 83, 1, 3, 0, 0))
+foreach ($field in @(@('plcp_a', 320), @('plcp_b', 390), @('svcp_a', 620))) {
+  $key = [Text.Encoding]::ASCII.GetBytes($field[0])
+  $size = [int]$field[1]
+  $farmBody.Add([byte]$key.Length)
+  $farmBody.AddRange($key)
+  $farmBody.AddRange([byte[]]@(7, ($size -band 255), ($size -shr 8)))
+  for ($i = 0; $i -lt $size; $i++) { $farmBody.Add([byte](($i + $size) -band 255)) }
+}
+$farm = Parse-Fixture (New-ChecksummedExport $farmBody.ToArray())
+if ([BitConverter]::ToString($farm.Bytes, 0, $farmBody.Count) -cne
+    [BitConverter]::ToString($farmBody.ToArray())) {
+  throw 'Farm export changed bytes'
+}
+Write-Host 'PASS mixed v2 player, v3 player and v3 Farm authority intent'

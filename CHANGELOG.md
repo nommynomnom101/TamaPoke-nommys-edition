@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.12-farm-rc.1 · local validation candidate
+
+- Added six animated berry plots, Box helpers, free seeds, elapsed growth and a basket for feeding or Mart wallet sales.
+- Added transactional Farm storage and guarded forward upgrades. [Controls and rollback requirements](docs/FARM.md).
+- Public installer and published artifacts remain unchanged.
+
 ## 3.12-community-rc.5 — gameplay bug-fix candidate
 
 - Synchronize the live Pokémon's local combat level and base stats when time progression crosses a level during battle. Preserve HP damage, ailments and stat stages, identify gym normalization on the battle display, and improve home-level text contrast and fit.

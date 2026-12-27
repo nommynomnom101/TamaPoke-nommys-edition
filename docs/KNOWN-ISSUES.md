@@ -10,6 +10,6 @@
 - Scheduled wild encounters retain their free catch action. Explore and Bag balls consume inventory.
 - Physical acceptance, paired peer testing and live install/update verification remain outstanding. See [INSTALLATION.md](INSTALLATION.md).
 - Personal mode uses isolated storage and asks for consent on the first boot of an empty isolated game, including after reset.
-- Pokémon Farm remains planned. The implemented Collection stores frozen records.
+- [Farm](FARM.md) is local-only. Its v3 save blocks RC5 downgrade. Storage errors can suspend gameplay until recovery. Physical RTC continuity, sprite memory use, display responsiveness and power interruptions remain unverified.
 
 USB sprite transfer requires ART2 firmware and desktop Web Serial. The built-in catalog covers part of each region. Physical rc.2 transfer, card power-loss recovery and sustained performance remain unverified. [Coverage and manual SD copy](ASSETS.md)

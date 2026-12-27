@@ -1,5 +1,39 @@
 # Validation
 
+## 3.12-farm-rc.1 · local only
+
+The Farm extends public RC5 at `c55cc451c6c24159ac170f826a429a0bbf17d52f`.
+The repository history and release audit place the private stabilization-5
+branch before the consolidated RC5 fixes. No upstream merge was required.
+
+The Windows native runner passed 50 Legacy, 40 Preview, three Standard Hybrid
+and three Personal Hybrid suites. The Hybrid gameplay suite uses the sketch,
+not a separate implementation. It exercises real touch-down, hold and release
+events, six crops, five stages, the shared wallet, feeding, existing battles,
+capture, Box, switching, transfers, sleep and recovery. Each profile exercised
+38 simulated persistence boundaries across plant, assign, move, harvest, sell
+and feed operations. Rebooting twice did not duplicate a reward.
+
+The tests cover failed writes, short writes, missing and corrupt player data,
+invalid schema, stock, time and ID checks, full inventory and wallet, a full
+readable SD card, absent card, locked backup, missing or transferred workers,
+invalid and backwards RTC samples, manual clock interruption, uptime rollover
+and offline replay. These are synthetic tests. They cannot establish physical
+SD failure behavior or timing on a real board.
+
+A populated RC5 Box fixture survived three cold Farm boots in each profile
+without a changed TKPS hash. Both Farm inspectors admitted the equivalent
+v3 Farm fixtures and both RC5 inspectors refused them with no writes.
+The NVS exporter and SD inventory tests passed. See [the operating guide](FARM.md)
+and [controlled hardware checks](CONTROLLED-VALIDATION.md).
+
+The in-game emulator captured [empty](screens/farm-empty.png),
+[partially planted](screens/farm-partial.png), [growing](screens/farm-growing.png)
+and [ready](screens/farm-ready.png) fields, plus the [plot](screens/farm-plot.png),
+[seed picker](screens/farm-seeds.png), [worker list](screens/farm-crew.png),
+[away worker](screens/farm-away.png) and [basket](screens/farm-basket.png).
+All captures use the 466 × 466 framebuffer. Hardware and public release are pending.
+
 ## 3.12-community-rc.3
 
 The supplied atlas and all twelve RGB565 tiles were verified against the generated firmware tables. The Hybrid emulator rendered each biome by day and night. The night beach capture shows the new backgrounds in the existing battle layout. The Legacy, Authority Preview, Standard Hybrid and Personal Hybrid suites passed, including production artwork transfer in both Hybrid modes. [Battle capture](ASSETS.md)

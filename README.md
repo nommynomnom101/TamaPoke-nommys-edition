@@ -2,7 +2,7 @@
 
 [**Open the Hybrid web installer**](https://nommynomnom101.github.io/TamaPoke-nommys-edition/)
 
-**Public installation is enabled. Physical testing of the published firmware and RC5 candidate is pending.**
+**This branch contains a local Farm candidate. The public installer does not install Farm. Hardware validation is pending.**
 Use desktop Chrome or Edge. Both choices can destroy Pokémon and player progress.
 The browser has no verified save-preserving update. See the [local recovery tools](tools/recovery/README.md) for the controlled application-only update procedure. [How it works and what was tested](docs/WEB-INSTALLER.md)
 
@@ -10,11 +10,13 @@ The browser has no verified save-preserving update. See the [local recovery tool
 
 Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles, take it exploring, and build a Collection that survives a reboot. This free, unofficial modification builds on Quique Tortosa’s TamaPoke, Dylan Dao’s expanded gameplay fork, and selected features from Squithy’s TamaPokeLAN. [Credits](CREDITS.md)
 
-**Source version `3.12-community-rc.5` (gameplay bug-fix candidate). Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** Physical board and upgrade acceptance are pending.
+**Source version `3.12-farm-rc.1` (local candidate). Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** Physical board and upgrade acceptance are pending.
 
 ![The gameplay screen rendered by the emulator using built-in fallback art](docs/screens/gameplay.png)
 
 ## Features
+
+- [Grow berries in six plots](docs/FARM.md), assign Box helpers and feed or sell the harvest. Save a paired backup before upgrading. RC5 cannot read a Farm checkpoint.
 
 - Raise, level and evolve Pokémon from the full 809-species table. Choose moves and manage your party.
 - Explore seven regions, encounter and capture wild Pokémon, battle trainers and progress through gyms.
@@ -59,7 +61,7 @@ The rc.1 baseline passed 94 native regression suite runs. Rc.2 adds a production
 
 ## Known issues
 
-The `-C` variant and other boards are unvalidated. Touch/wake behavior, battery and audio performance, power-loss recovery and peer play still need physical testing. The Collection stores frozen Pokémon records. Farm simulation remains planned. [Known issues](docs/KNOWN-ISSUES.md)
+The `-C` variant and other boards are unvalidated. Touch/wake behavior, battery and audio performance, power-loss recovery and peer play still need physical testing. Farm assignments preserve frozen Collection records. [Known issues](docs/KNOWN-ISSUES.md)
 
 ## Credits
 

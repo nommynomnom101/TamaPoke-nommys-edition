@@ -324,3 +324,27 @@ static int exportFarmPair() {
   fs::copy(fixture.card,"sdcard",fs::copy_options::recursive);
   return 0;
 }
+
+static void farmClocks() {
+  Fixture fixture; legacy();
+  nowMs=UINT32_MAX-1500;
+  rtcSetEpoch(ANCHOR);
+  Game game;
+  need(game.boot() && game.storage.farmAction(FarmAction::Plant,5,3)==FarmResult::Ok);
+  rtcSetEpoch(0);
+  game.advance(3000);
+  need(game.storage.farmView().plots[5].remaining==7197 && game.storage.saveNow());
+  rtcSetEpoch(ANCHOR+86400);
+  Game reset;
+  need(reset.boot() && reset.storage.farmView().plots[5].remaining==7197);
+  const auto prior=nvs();
+  rtcSetEpoch(ANCHOR+86400+601);
+  operations=0; cutAt=1; afterPersistentOperation=cut;
+  try { Game cutBoot; cutBoot.boot(); need(false); } catch (const Outage &) {}
+  afterPersistentOperation=nullptr;
+  Game replay; need(replay.boot());
+  const auto once=nvs();
+  Game again; need(again.boot());
+  check(prior!=once && nvs()==once && again.storage.farmView().plots[5].remaining==6596,
+        "Farm millis wrap and uncertain RTC rebase preserve live growth, interrupted offline progress spends 601 seconds once");
+}
