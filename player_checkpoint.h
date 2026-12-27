@@ -1,6 +1,6 @@
 #pragma once
 #include "checkpoint_wire.h"
-#include "items.h"
+#include "farm.h"
 
 inline constexpr char PLAYER_CHECKPOINT_KEY_A[] = "plcp_a";
 inline constexpr char PLAYER_CHECKPOINT_KEY_B[] = "plcp_b";
@@ -11,6 +11,9 @@ constexpr size_t PLAYER_PAYLOAD_BYTES = 280;
 constexpr size_t PLAYER_CHECKPOINT_BYTES = CheckpointWire::HEADER + PLAYER_PAYLOAD_BYTES;
 constexpr size_t PLAYER_PAYLOAD_V2_BYTES = PLAYER_PAYLOAD_BYTES + 8 + ITEM_COUNT;
 constexpr size_t PLAYER_CHECKPOINT_V2_BYTES = CheckpointWire::HEADER + PLAYER_PAYLOAD_V2_BYTES;
+
+constexpr size_t PLAYER_PAYLOAD_V3_BYTES = PLAYER_PAYLOAD_V2_BYTES + 4 + FARM_PLOTS * 11;
+constexpr size_t PLAYER_CHECKPOINT_V3_BYTES = CheckpointWire::HEADER + PLAYER_PAYLOAD_V3_BYTES;
 
 struct PlayerState {
   char trainerName[PLAYER_NAME_BYTES] = "";
@@ -25,6 +28,7 @@ struct PlayerState {
   uint16_t gameHi = 0, strHi = 0, spdHi = 0;
   uint32_t wildDueEpoch = 0;
   PlayerEconomy economy;
+  FarmState farm;
 };
 
 class PlayerCheckpointStore {

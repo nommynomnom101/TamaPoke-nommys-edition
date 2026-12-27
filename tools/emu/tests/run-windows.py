@@ -57,7 +57,7 @@ class NativeRun:
                        cwd=self.out, check=True)
         (self.out / "sketch.cpp").write_bytes(b'#include "proto.h"\n' + (ROOT / "TamaPoke.ino").read_bytes())
         self.flags = ["cl.exe", "/nologo", "/W0", "/utf-8", "/EHsc", "/std:c++17", "/O1", "/c",
-                      "/DNOMINMAX", f"/I{EMU}", f"/I{ROOT}", f"/I{self.out}", f"/FI{config}",
+                      "/DNOMINMAX", f"/I{EMU}", f"/I{TESTS}", f"/I{ROOT}", f"/I{self.out}", f"/FI{config}",
                       f"/DTAMAPOKE_AUTHORITY_BOOT={int(self.boot)}",
                       f"/DTAMAPOKE_AUTHORITY_GAMEPLAY={int(self.hybrid)}"]
         if args.personal:

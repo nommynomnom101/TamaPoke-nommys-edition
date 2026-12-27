@@ -27,7 +27,7 @@ constexpr size_t PREVIOUS_AUTHORITY = 116;
 constexpr size_t STAGED_PLAYER = 128;
 static_assert(LIFE + LIFE_BYTES + HEADER == SAVE_AUTHORITY_COMMIT_BYTES &&
               STAGED_PLAYER + PLAYER_PAYLOAD_BYTES + POKEMON_SNAPSHOT_BYTES + HEADER == SAVE_AUTHORITY_INTENT_BYTES &&
-              SAVE_AUTHORITY_INTENT_V2_BYTES <= CheckpointWire::MAX_BYTES &&
+              SAVE_AUTHORITY_INTENT_V3_BYTES <= CheckpointWire::MAX_BYTES &&
               LIFECYCLE_REGIONS == REGION_COUNT && PET_TICK_MS == 60000, "TPSA v1 layout");
 
 constexpr uint8_t WRITE_PLAYER = 1;
@@ -149,10 +149,12 @@ bool decodeRef(const uint8_t *bytes, Ref &ref) {
 
 bool decodeRoot(uint16_t version, const uint8_t *bytes, size_t size, Root &root) {
   const bool commit = version == 1 && size == SAVE_AUTHORITY_COMMIT_BYTES - HEADER;
-  const size_t intentSize = version == 1 ? SAVE_AUTHORITY_INTENT_BYTES : SAVE_AUTHORITY_INTENT_V2_BYTES;
-  if ((version != 1 && version != 2) || (!commit && size != intentSize - HEADER))
+  const size_t intentSize = version == 1 ? SAVE_AUTHORITY_INTENT_BYTES :
+      version == 2 ? SAVE_AUTHORITY_INTENT_V2_BYTES : SAVE_AUTHORITY_INTENT_V3_BYTES;
+  if ((version != 1 && version != 2 && version != 3) || (!commit && size != intentSize - HEADER))
     return false;
-  root.playerBytes = version == 1 ? PLAYER_PAYLOAD_BYTES : PLAYER_PAYLOAD_V2_BYTES;
+  root.playerBytes = version == 1 ? PLAYER_PAYLOAD_BYTES :
+      version == 2 ? PLAYER_PAYLOAD_V2_BYTES : PLAYER_PAYLOAD_V3_BYTES;
   root.phase = static_cast<Phase>(bytes[0]);
   root.flags = bytes[1];
   root.source = static_cast<Source>(bytes[2]);
@@ -184,7 +186,7 @@ bool decodeRoot(uint16_t version, const uint8_t *bytes, size_t size, Root &root)
         ((root.flags & WRITE_PLAYER) && (!root.oldPokemon || !root.pokemon)) ||
         (!root.oldPokemon && !root.pokemon) ||
         (static_cast<bool>(root.flags & WRITE_POKEMON) != static_cast<bool>(root.pokemon) &&
-         !(version == 2 && (root.flags & WRITE_PLAYER) && root.pokemon == root.oldPokemon)))
+         !(version >= 2 && (root.flags & WRITE_PLAYER) && root.pokemon == root.oldPokemon)))
       return false;
   } else if (static_cast<bool>(root.flags & (COMPLETE_HANDOVER | DISCARD)) !=
              (root.oldPokemon && !root.pokemon)) return false;
@@ -219,12 +221,13 @@ Check validateRoot(uint16_t frameVersion, const uint8_t *bytes, size_t size) {
   return decodeRoot(frameVersion, bytes, size, root) ? Check::Ok : Check::Corrupt;
 }
 const CheckpointWire::Format authority = {
-  "TPSA", {SAVE_AUTHORITY_KEY_A, SAVE_AUTHORITY_KEY_B}, CheckpointWire::MAX_BYTES, validateRoot, 2
+  "TPSA", {SAVE_AUTHORITY_KEY_A, SAVE_AUTHORITY_KEY_B}, CheckpointWire::MAX_BYTES, validateRoot, 3
 };
 
 void sealRoot(uint8_t *bytes, size_t length, uint32_t generation) {
   auto wire = authority;
-  wire.writeVersion = length == SAVE_AUTHORITY_INTENT_V2_BYTES ? 2 : 1;
+  wire.writeVersion = length == SAVE_AUTHORITY_INTENT_V3_BYTES ? 3 :
+                      length == SAVE_AUTHORITY_INTENT_V2_BYTES ? 2 : 1;
   CheckpointWire::seal(wire, bytes, length, generation);
 }
 
@@ -376,7 +379,7 @@ bool checkInitialSource(const Root &root, const uint8_t *payload, SaveAuthorityR
     if (legacy.pokemon && !legacy.pokemon->id &&
         snapshotDecode(payload + root.stagedPokemon(), POKEMON_SNAPSHOT_BYTES, staged) == SnapshotStatus::Ok)
       legacy.pokemon->id = staged.id;
-    uint8_t player[PLAYER_PAYLOAD_V2_BYTES], pokemon[POKEMON_SNAPSHOT_BYTES], life[LIFE_BYTES];
+    uint8_t player[PLAYER_PAYLOAD_V3_BYTES], pokemon[POKEMON_SNAPSHOT_BYTES], life[LIFE_BYTES];
     encodeLife(legacy.lifecycle, life);
     if (encodeState(legacy, player, root.playerBytes, pokemon) &&
         !memcmp(player, payload + STAGED_PLAYER, root.playerBytes) &&
@@ -408,7 +411,7 @@ bool checkPlannedSlot(const CheckpointWire::Format &format, const Ref &before, c
     return false;
   }
 
-  uint8_t wanted[PLAYER_CHECKPOINT_V2_BYTES];
+  uint8_t wanted[PLAYER_CHECKPOINT_V3_BYTES];
   memcpy(wanted + HEADER, payload, length);
   sealMember(format, wanted, length, after.generation);
   if (get32(wanted + 12) != after.checksum) {
@@ -498,7 +501,7 @@ bool checkPlan(const Root &root, const uint8_t *payload, OwnershipProbe owners,
       return false;
   }
   if (!(root.flags & WRITE_PLAYER)) {
-    uint8_t bytes[PLAYER_CHECKPOINT_V2_BYTES];
+    uint8_t bytes[PLAYER_CHECKPOINT_V3_BYTES];
     memcpy(bytes + HEADER, payload + STAGED_PLAYER, root.playerBytes);
     CheckpointWire::sealPlayer(bytes, root.playerBytes, root.player.generation);
     if (get32(bytes + 12) != root.player.checksum) {
@@ -570,11 +573,12 @@ bool ownershipStorageBarrier(SaveAuthorityResult &r) {
 }
 
 bool samePlayer(const SaveState &a, const SaveState &b) {
-  uint8_t left[PLAYER_PAYLOAD_V2_BYTES], right[PLAYER_PAYLOAD_V2_BYTES];
-  return CheckpointWire::playerPayloadSize(a.player) == CheckpointWire::playerPayloadSize(b.player) &&
-         CheckpointWire::encodePlayer(a.player, left, sizeof(left)) &&
-         CheckpointWire::encodePlayer(b.player, right, sizeof(right)) &&
-         !memcmp(left, right, sizeof(left));
+  uint8_t left[PLAYER_PAYLOAD_V3_BYTES], right[PLAYER_PAYLOAD_V3_BYTES];
+  const size_t size = CheckpointWire::playerPayloadSize(a.player);
+  return size == CheckpointWire::playerPayloadSize(b.player) &&
+         CheckpointWire::encodePlayer(a.player, left, size) &&
+         CheckpointWire::encodePlayer(b.player, right, size) &&
+         !memcmp(left, right, size);
 }
 
 bool sameSnapshot(const PokemonSnapshot &a, const PokemonSnapshot &b) {
@@ -668,7 +672,7 @@ bool planSlot(const CheckpointWire::Format &format, const Ref &before, bool chan
     return false;
   }
   const int target = found ? 1 - result.slot : 0;
-  uint8_t bytes[PLAYER_CHECKPOINT_V2_BYTES];
+  uint8_t bytes[PLAYER_CHECKPOINT_V3_BYTES];
   memcpy(bytes + HEADER, payload, length);
   sealMember(format, bytes, length, result.generation + 1);
   planned = {static_cast<uint8_t>(target + 1), result.generation + 1, get32(bytes + 12)};
@@ -690,7 +694,7 @@ bool writeChecked(CheckpointWire::Writer &writer, const CheckpointWire::Format &
 bool applySlot(CheckpointWire::Writer &writer, const CheckpointWire::Format &format,
                const Ref &ref, const Ref &replace, const uint8_t *payload, size_t size,
                CheckpointResult &result, SaveAuthorityResult &r) {
-  uint8_t expected[PLAYER_CHECKPOINT_V2_BYTES], actual[CheckpointWire::MAX_BYTES];
+  uint8_t expected[PLAYER_CHECKPOINT_V3_BYTES], actual[CheckpointWire::MAX_BYTES];
   memcpy(expected + HEADER, payload, size);
   sealMember(format, expected, size, ref.generation);
   size += HEADER;
@@ -792,7 +796,7 @@ bool repairCommitted(CheckpointWire::Writer &writer, const Root &commit,
       (commit.pokemon && (snapshotDecode(payload + intent.stagedPokemon(), POKEMON_SNAPSHOT_BYTES,
         planned.pokemon.emplace()) != SnapshotStatus::Ok || !planned.pokemon->care)))
     return false;
-  uint8_t frame[PLAYER_CHECKPOINT_V2_BYTES];
+  uint8_t frame[PLAYER_CHECKPOINT_V3_BYTES];
   memcpy(frame + HEADER, payload + STAGED_PLAYER, intent.playerBytes);
   CheckpointWire::sealPlayer(frame, intent.playerBytes, commit.player.generation);
   if (get32(frame + 12) != commit.player.checksum) return false;
@@ -1119,7 +1123,7 @@ SaveAuthorityResult SaveAuthority::stage(OwnershipProbe owners, const SaveState 
                                          bool ownership) {
   SaveAuthorityResult r = current;
   Root root;
-  uint8_t record[SAVE_AUTHORITY_INTENT_V2_BYTES];
+  uint8_t record[SAVE_AUTHORITY_INTENT_V3_BYTES];
   uint8_t *payload = record + HEADER;
   const size_t playerBytes = CheckpointWire::playerPayloadSize(next.player);
   const size_t pokemonAt = STAGED_PLAYER + playerBytes;

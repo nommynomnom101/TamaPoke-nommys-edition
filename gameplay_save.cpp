@@ -170,6 +170,9 @@ bool GameplayPersistence::begin(Pet &pet, RecoveryProvenance provenance, uint32_
     // Only the recovery engine can authorize spending the prior interval.
     const auto plan = recovery.clock.value_or(planOffline(next, now, true));
     if (now > durableLife.seenEpoch) {
+      // Spend this interval only alongside the checkpoint that moves its anchor.
+      // Recovery publishes a clock only for a verified, certain predecessor.
+      if (recovery.clock) next.player.farm.advance(now - durableLife.seenEpoch);
       const uint32_t elapsed = plan.activeTickMs + plan.elapsedRemainderSeconds * 1000UL;
       const uint32_t minutes = plan.minutes + elapsed / PET_TICK_MS;
       const uint32_t partial = elapsed % PET_TICK_MS;
@@ -202,6 +205,8 @@ bool GameplayPersistence::begin(Pet &pet, RecoveryProvenance provenance, uint32_
     return false;
   }
   economy = next.player.economy;
+  farm = next.player.farm;
+  farmTick = nowMs;
   pet.prefs.checkpoints = this;
 #endif
   return true;
@@ -248,6 +253,7 @@ bool GameplayPersistence::capture(const Pet &pet, SaveState &next, uint32_t nowM
   next.player.wildDueEpoch = wildScheduler.nextDue();
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
   next.player.economy = economy;
+  next.player.farm = farmView();
 #endif
   setAnchor(next);
   return BootStateHydration::capture(pet, next, nowMs) || fail(Status::InvalidTransition);
@@ -325,6 +331,93 @@ bool GameplayPersistence::saveNow() {
 }
 
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
+const FarmState &GameplayPersistence::farmView() {
+  // Monotonic elapsed time while running (including ESP light sleep). Changing
+  // the wall clock must never mature a crop. Keep sub-second time across saves.
+  const uint32_t seconds = (millis() - farmTick) / 1000;
+  if (seconds) {
+    farm.advance(seconds);
+    farmTick += seconds * 1000;
+  }
+  return farm;
+}
+
+FarmResult GameplayPersistence::farmWorker(uint64_t id, PokemonSnapshot &out) const {
+  if (!canMutate() || sdBackupActive) return FarmResult::Storage;
+  if (!id || id == active->liveCollectionId) return FarmResult::Missing;
+  const auto status = collection.readSnapshot(id, out);
+  if (status == COLLECTION_NOT_FOUND) return FarmResult::Missing;
+  if (status != COLLECTION_OK || out.id != id) return FarmResult::Storage;
+  const auto location = OwnershipTransactions::storedLocation(out);
+  if (location == OwnerLocation::Party) return FarmResult::Missing;
+  return location == OwnerLocation::Collection ? FarmResult::Ok : FarmResult::Storage;
+}
+
+FarmResult GameplayPersistence::farmAction(FarmAction action, uint8_t index, uint64_t value) {
+  using Result = FarmResult;
+  if (!canMutate() || sdBackupActive) return Result::Storage;
+  if (index >= FARM_PLOTS) return Result::Invalid;
+  SaveState next;
+  Pet candidate = *active;
+  if (!capture(candidate, next, millis())) return Result::Storage;
+  auto &f = next.player.farm;
+  auto &p = f.plots[index];
+  PokemonSnapshot worker;
+  switch (action) {
+    case FarmAction::Plant:
+      if (p.crop || !value || value > FARM_TYPES) return Result::Invalid;
+      p.crop = uint8_t(value);
+      p.remaining = BERRIES[p.crop - 1].seconds;
+      break;
+    case FarmAction::Assign:
+      if (value) {
+        for (auto &other : f.plots) if (other.worker == value) return Result::Busy;
+        auto status = farmWorker(value, worker);
+        if (status != Result::Ok) return status;
+      }
+      p.worker = value;
+      break;
+    case FarmAction::Harvest: {
+      if (!p.ready()) return Result::Invalid;
+      auto &count = f.stock[p.crop - 1];
+      const auto status = p.worker ? farmWorker(p.worker, worker) : Result::Missing;
+      if (status == Result::Storage) return status;
+      const unsigned yieldCount = status == Result::Ok ? 3 : 2;
+      if (count + yieldCount > BAG_STACK_MAX) return Result::Full;
+      count += yieldCount;
+      if (status == Result::Missing) p.worker = 0;
+      p.crop = 0;
+      break;
+    }
+    case FarmAction::Feed:
+      if (index >= FARM_TYPES || !f.stock[index]) return Result::Invalid;
+      if (active->isEgg() || active->sleeping || active->frozen) return Result::Asleep;
+      if (active->fullness >= 100) return Result::Full;
+      candidate.feedBerry(index);
+      if (!BootStateHydration::capture(candidate, next, millis())) return Result::Storage;
+      --f.stock[index];
+      break;
+    case FarmAction::Sell: {
+      if (index >= FARM_TYPES || !value || value > f.stock[index]) return Result::Invalid;
+      auto &wallet = next.player.economy.wallet;
+      const uint32_t revenue = value * BERRIES[index].price;
+      if (revenue > WALLET_CAP - wallet) return Result::Full;
+      wallet += revenue;
+      f.stock[index] -= uint8_t(value);
+      break;
+    }
+    default: return Result::Invalid;
+  }
+  f.started = true;
+  next.player.economy.checkpointV2 = true;
+  if (!commit(next)) return Result::Storage;
+  farm = f;
+  economy = next.player.economy;
+  *active = candidate;
+  active->lastSeenEpoch = durableLife.seenEpoch;
+  return Result::Ok;
+}
+
 void GameplayPersistence::recordSteps(uint8_t steps) {
   if (!canMutate() || !steps || (economy.steps == UINT32_MAX && economy.wallet == WALLET_CAP)) return;
   economy.steps += min<uint32_t>(steps, UINT32_MAX - economy.steps);

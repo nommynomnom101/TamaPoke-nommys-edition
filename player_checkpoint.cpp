@@ -15,13 +15,13 @@ constexpr size_t SHINY = DEX + PLAYER_DEX_BYTES;
 constexpr size_t BADGES = SHINY + PLAYER_DEX_BYTES;
 
 static_assert(BADGES + 4 * PLAYER_GYM_REGIONS == PLAYER_PAYLOAD_BYTES &&
-              ITEM_COUNT == 12 && PLAYER_CHECKPOINT_V2_BYTES <= MAX_BYTES, "TPPL dimensions");
+              ITEM_COUNT == 12 && PLAYER_CHECKPOINT_V3_BYTES <= MAX_BYTES, "TPPL dimensions");
 static_assert(DEX_COUNT == 809 && REGION_COUNT == V1_REGIONS && REGION_ALL == 7 &&
               GYM_REGIONS == PLAYER_GYM_REGIONS && AVATAR_COUNT == 8 && LANG_COUNT == 6,
               "Map game data explicitly when extending TPPL v1");
 
 bool valid(const PlayerState &s) {
-  if (s.economy.wallet > WALLET_CAP || s.economy.bag[ITEM_NONE]) return false;
+  if (!s.farm.valid() || s.economy.wallet > WALLET_CAP || s.economy.bag[ITEM_NONE]) return false;
   for (uint8_t count : s.economy.bag) if (count > BAG_STACK_MAX) return false;
   return s.avatar < 8 && s.region < V1_REGIONS && s.language < 6 && s.volume <= 10 &&
          s.trainerName[PLAYER_NAME_BYTES - 1] == 0 &&
@@ -29,8 +29,9 @@ bool valid(const PlayerState &s) {
 }
 
 Status validatePlayer(uint16_t frameVersion, const uint8_t *bytes, size_t length) {
-  if (frameVersion != 1 && frameVersion != 2) return Status::UnsupportedVersion;
-  if (length != (frameVersion == 1 ? PLAYER_PAYLOAD_BYTES : PLAYER_PAYLOAD_V2_BYTES))
+  if (frameVersion != 1 && frameVersion != 2 && frameVersion != 3) return Status::UnsupportedVersion;
+  if (length != (frameVersion == 1 ? PLAYER_PAYLOAD_BYTES :
+                 frameVersion == 2 ? PLAYER_PAYLOAD_V2_BYTES : PLAYER_PAYLOAD_V3_BYTES))
     return Status::InvalidSize;
   PlayerState state;
   return decodePlayer(bytes, state, length) && playerPayloadSize(state) == length
@@ -39,22 +40,23 @@ Status validatePlayer(uint16_t frameVersion, const uint8_t *bytes, size_t length
 }
 
 const Format player = {"TPPL", {PLAYER_CHECKPOINT_KEY_A, PLAYER_CHECKPOINT_KEY_B},
-                       PLAYER_CHECKPOINT_V2_BYTES, validatePlayer, 2};
+                       PLAYER_CHECKPOINT_V3_BYTES, validatePlayer, 3};
 
 size_t playerPayloadSize(const PlayerState &state) {
+  if (state.farm.started) return PLAYER_PAYLOAD_V3_BYTES;
   return state.economy.checkpointV2 || !(state.economy == PlayerEconomy{})
     ? PLAYER_PAYLOAD_V2_BYTES : PLAYER_PAYLOAD_BYTES;
 }
 
 void sealPlayer(uint8_t *bytes, size_t payloadSize, uint32_t generation) {
   Format wire = player;
-  wire.writeVersion = payloadSize == PLAYER_PAYLOAD_BYTES ? 1 : 2;
+  wire.writeVersion = payloadSize == PLAYER_PAYLOAD_BYTES ? 1 : payloadSize == PLAYER_PAYLOAD_V2_BYTES ? 2 : 3;
   seal(wire, bytes, HEADER + payloadSize, generation);
 }
 
 bool encodePlayer(const PlayerState &s, uint8_t *bytes, size_t size) {
-  if (!valid(s) || (size != PLAYER_PAYLOAD_V2_BYTES &&
-      (size != PLAYER_PAYLOAD_BYTES || playerPayloadSize(s) != PLAYER_PAYLOAD_BYTES))) return false;
+  if (!valid(s) || (size != playerPayloadSize(s) &&
+      !(size == PLAYER_PAYLOAD_V2_BYTES && !s.farm.started))) return false;
   memset(bytes, 0, size);
   put16(bytes, PLAYER_DEX_BYTES);
   bytes[2] = PLAYER_GYM_REGIONS;
@@ -81,16 +83,27 @@ bool encodePlayer(const PlayerState &s, uint8_t *bytes, size_t size) {
     put16(bytes + BADGES + 2 * i, s.badges[i]);
     put16(bytes + BADGES + 2 * (i + PLAYER_GYM_REGIONS), s.hardBadges[i]);
   }
-  if (size == PLAYER_PAYLOAD_V2_BYTES) {
+  if (size >= PLAYER_PAYLOAD_V2_BYTES) {
     put32(bytes + PLAYER_PAYLOAD_BYTES, s.economy.steps);
     put32(bytes + PLAYER_PAYLOAD_BYTES + 4, s.economy.wallet);
     memcpy(bytes + PLAYER_PAYLOAD_BYTES + 8, s.economy.bag, sizeof(s.economy.bag));
+  }
+  if (size == PLAYER_PAYLOAD_V3_BYTES) {
+    auto p = bytes + PLAYER_PAYLOAD_V2_BYTES;
+    *p++ = 1; // Farm schema
+    for (auto count : s.farm.stock) *p++ = count;
+    for (const auto &plot : s.farm.plots) {
+      put64(p, plot.worker);
+      put16(p + 8, plot.remaining);
+      p[10] = plot.crop;
+      p += 11;
+    }
   }
   return true;
 }
 
 bool decodePlayer(const uint8_t *bytes, PlayerState &out, size_t size) {
-  if ((size != PLAYER_PAYLOAD_BYTES && size != PLAYER_PAYLOAD_V2_BYTES) ||
+  if ((size != PLAYER_PAYLOAD_BYTES && size != PLAYER_PAYLOAD_V2_BYTES && size != PLAYER_PAYLOAD_V3_BYTES) ||
       get16(bytes) != PLAYER_DEX_BYTES || bytes[2] != PLAYER_GYM_REGIONS ||
       bytes[3] != V1_REGIONS || bytes[4] != PLAYER_NAME_BYTES || bytes[7] > 1 ||
       get16(bytes + 10) || get16(bytes + 30))
@@ -118,11 +131,23 @@ bool decodePlayer(const uint8_t *bytes, PlayerState &out, size_t size) {
     state.badges[i] = get16(bytes + BADGES + 2 * i);
     state.hardBadges[i] = get16(bytes + BADGES + 2 * (i + PLAYER_GYM_REGIONS));
   }
-  if (size == PLAYER_PAYLOAD_V2_BYTES) {
+  if (size >= PLAYER_PAYLOAD_V2_BYTES) {
     state.economy.checkpointV2 = true;
     state.economy.steps = get32(bytes + PLAYER_PAYLOAD_BYTES);
     state.economy.wallet = get32(bytes + PLAYER_PAYLOAD_BYTES + 4);
     memcpy(state.economy.bag, bytes + PLAYER_PAYLOAD_BYTES + 8, sizeof(state.economy.bag));
+  }
+  if (size == PLAYER_PAYLOAD_V3_BYTES) {
+    const auto *p = bytes + PLAYER_PAYLOAD_V2_BYTES;
+    if (*p++ != 1) return false;
+    state.farm.started = true;
+    for (auto &count : state.farm.stock) count = *p++;
+    for (auto &plot : state.farm.plots) {
+      plot.worker = get64(p);
+      plot.remaining = get16(p + 8);
+      plot.crop = p[10];
+      p += 11;
+    }
   }
   if (!valid(state)) return false;
   for (size_t i = strlen(state.trainerName); i < sizeof(state.trainerName); ++i)
@@ -133,7 +158,7 @@ bool decodePlayer(const uint8_t *bytes, PlayerState &out, size_t size) {
 }
 
 CheckpointResult PlayerCheckpointStore::load(PlayerState &out) const {
-  uint8_t bytes[PLAYER_CHECKPOINT_V2_BYTES];
+  uint8_t bytes[PLAYER_CHECKPOINT_V3_BYTES];
   auto result = CheckpointWire::scan(CheckpointWire::player, writer.unverified(), bytes);
   if (result.status == CheckpointStatus::Ok)
     CheckpointWire::decodePlayer(bytes + CheckpointWire::HEADER, out,
@@ -146,7 +171,7 @@ CheckpointResult PlayerCheckpointStore::write(const PlayerState &state) {
   const auto &format = CheckpointWire::player;
   if (writer.suspended()) return writer.put(format, 0, nullptr, 0);
 
-  uint8_t bytes[PLAYER_CHECKPOINT_V2_BYTES];
+  uint8_t bytes[PLAYER_CHECKPOINT_V3_BYTES];
   const size_t payload = CheckpointWire::playerPayloadSize(state);
   if (!CheckpointWire::encodePlayer(state, bytes + CheckpointWire::HEADER, payload)) {
     CheckpointResult result;

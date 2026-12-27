@@ -48,6 +48,9 @@ public:
     return TAMAPOKE_PERSONAL_TEST && !started && lastResult.status == SaveAuthorityStatus::NewDevice;
   }
   const PlayerEconomy &playerEconomy() const { return economy; }
+  const FarmState &farmView();
+  FarmResult farmWorker(uint64_t id, PokemonSnapshot &out) const;
+  FarmResult farmAction(FarmAction action, uint8_t index, uint64_t value = 0);
   void recordSteps(uint8_t steps);
   bool buyItem(ItemKey item);
   bool spendBattleItem(ItemKey item);
@@ -84,6 +87,8 @@ private:
   CollectionStatus storageStatus = COLLECTION_OK;
   PartyMon partyProfiles[PARTY_SLOTS];
   PlayerEconomy economy;
+  FarmState farm;
+  uint32_t farmTick = 0;
   uint32_t endingTransaction = 0;
   bool existingSaveSeen = false;
 #endif

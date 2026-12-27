@@ -26,7 +26,7 @@ struct CheckpointResult {
 // Internal NVS framing shared by the Pokémon, player and authority records.
 namespace CheckpointWire {
 constexpr size_t HEADER = 20;
-constexpr size_t MAX_BYTES = 550;
+constexpr size_t MAX_BYTES = 620;
 struct Format {
   const char *magic;
   const char *keys[2];
