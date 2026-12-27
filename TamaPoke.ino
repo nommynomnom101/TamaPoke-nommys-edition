@@ -194,11 +194,11 @@ bool menuOpen = false;
 // the centre, and sqrt(233^2 - 160^2) = 169 means it can only span y 64..402.
 #define MENU_W 320
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-#define MENU_Y 75
-#define MENU_H 316
+#define MENU_Y 104
+#define MENU_H 258
 #define MENU_ROW_H 52
 #define MENU_ROW_GAP 6
-#define MENU_ROWS 5
+#define MENU_ROWS 4
 namespace Orchard { static void close(); }
 enum class ItemView : uint8_t { Closed, Mart, Field, Battle };
 static void openItemShelf(ItemView view);
@@ -2115,7 +2115,7 @@ static void renderItemShelf() {
   if (itemPage) { gfx->setCursor(99, 365); gfx->print("<"); }
   if (next) { gfx->setCursor(355, 365); gfx->print(">"); }
   if (itemNotice) shelfText(itemNotice, 374, 1, UI_BAR_WARN);
-  shelfText(T(S_BACK), 404, 2);
+  shelfText(itemView == ItemView::Battle ? T(S_BACK) : "< BATTLES", 404, 2);
   if (pendingPurchase != ITEM_NONE) {
     char question[32], cost[32];
     const auto &entry = ITEMS[pendingPurchase];
@@ -2144,7 +2144,7 @@ static void itemShelfTap(int16_t x, int16_t y) {
   if (y >= 399 && x >= 132 && x <= 334) {
     const bool field = itemView != ItemView::Battle;
     openItemShelf(ItemView::Closed);
-    if (field) partyOpen = true;
+    if (field) gymOpen = gymPick = true;
     return;
   }
   if (itemView != ItemView::Battle && y >= 77 && y <= 121 && x >= SHELF_X && x <= SHELF_X + SHELF_W) {
@@ -2223,7 +2223,7 @@ static void renderExplore() {
   if (pet.isEgg()) notice = "Hatch your Pokemon to explore";
   else if (collection.availability() != COLLECTION_OK) notice = "Restore verified Collection storage";
   if (notice) shelfText(notice, 368, 1, UI_BAR_WARN);
-  shelfText(T(S_BACK), 404, 2);
+  shelfText(itemView == ItemView::Battle ? T(S_BACK) : "< BATTLES", 404, 2);
   gfx->flush();
 }
 
@@ -2272,9 +2272,15 @@ void onSwipeV(int dir) {
   if (exploreOpen) { exploreOpen = false; return; }
   if (itemView != ItemView::Closed) {
     if (pendingPurchase != ITEM_NONE) pendingPurchase = ITEM_NONE;
-    else openItemShelf(ItemView::Closed);
+    else {
+      if (itemView != ItemView::Battle) gymOpen = gymPick = true;
+      openItemShelf(ItemView::Closed);
+    }
     return;
   }
+#endif
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (uiCurrentScreen() == SCR_GYMPICK) { rpickSwipe(dir); return; }
 #endif
   if (uiCurrentScreen() == SCR_DEXPICK || uiCurrentScreen() == SCR_GYMPICK)
     return;                 // on the chooser, vertical does nothing: pick a row
@@ -2853,17 +2859,26 @@ void partyTap(int16_t x, int16_t y) {
 void onSwipe(int dir) {
   if (wildOffer) return;              // the encounter offer is modal
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  if (Orchard::page != Orchard::Page::Closed) { Orchard::back(); return; }
+  if (Orchard::page != Orchard::Page::Closed) {
+    if (Orchard::page != Orchard::Page::Field || dir > 0) Orchard::back();
+    return;
+  }
   if (exploreOpen) { exploreStepRegion(-dir); return; }
   if (itemView != ItemView::Closed) {
     if (itemView == ItemView::Battle) {
       if (pendingPurchase == ITEM_NONE) shelfPageBy(-dir);
     } else if (pendingPurchase != ITEM_NONE) {
       pendingPurchase = ITEM_NONE;  // consume this gesture; never confirm or leave
-    } else if (dir > 0) {
+    } else if (dir < 0) {
       openItemShelf(ItemView::Closed);
-      partyOpen = true;
+      gymOpen = gymPick = true;
     }
+    return;
+  }
+  // Swipe right twice for Battles and Mart. Page battle regions vertically.
+  if (uiCurrentScreen() == SCR_GYMPICK) {
+    gymOpen = gymPick = false;
+    if (dir > 0) openItemShelf(ItemView::Mart);
     return;
   }
 #endif
@@ -2911,6 +2926,10 @@ void onSwipe(int dir) {
       if (collectionDetailId) { collectionDetailId = 0; return; }
       if (dir < 0) {
         if (collectionPageMore) { collectionPage++; collectionPageDirty = true; }
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+        else if (!collectionPageDirty && !collectionSwapId && !boxSwapFrom && !partyPick &&
+                 collectionPageStatus == COLLECTION_OK) Orchard::open();
+#endif
       } else if (collectionPage > 0) {
         collectionPage--; collectionPageDirty = true;
       } else {
@@ -2937,8 +2956,7 @@ void onSwipe(int dir) {
     }
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
     if (!partyPick && dir < 0) {
-      partyOpen = false;
-      openItemShelf(ItemView::Mart);
+      Orchard::open();
       return;
     }
 #endif
@@ -3171,12 +3189,8 @@ void onTap(int16_t x, int16_t y) {
       if (y < ry || y > ry + MENU_ROW_H) continue;
       sfxPlay(SFX_TAP);
       menuOpen = false;
-      const int action = i;
-#if TAMAPOKE_AUTHORITY_GAMEPLAY
-      if (action == 0) Orchard::open();
-#else
+      const int action = i + TAMAPOKE_AUTHORITY_GAMEPLAY;
       if (action == 0) { cardOpen = true; cardPage = 1; }
-#endif
       else if (action == 1) {
         galleryOpen = true; galleryPick = true; rpickPage = 0; galleryDetail = 0;
         galleryFilter = GAL_ALL; galleryOrder = GAL_NUMBER; galleryInvalidate();
@@ -6896,6 +6910,12 @@ static void renderRegionPick(uint8_t mode) {
   gfx->setTextSize(2);
   gfx->setCursor(CX - (int)strlen(ttl) * 6, 48);
   gfx->print(ttl);
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (forGyms) {
+    shelfText("SWIPE RIGHT: MART", 70, 2);
+    shelfText("UP / DOWN FOR REGIONS", 91, 1);
+  }
+#endif
 
   for (uint8_t row = 0; row < RPICK_PER_PAGE; row++) {
     uint8_t i = (uint8_t)(first + row);
@@ -7151,12 +7171,8 @@ void renderCard() {
 
 // Row labels are built fresh each frame because two of them carry live counts.
 void menuRowLabel(int i, char *out, size_t n) {
-  switch (i) {
-#if TAMAPOKE_AUTHORITY_GAMEPLAY
-    case 0: snprintf(out, n, "BERRY FARM"); break;
-#else
+  switch (i + TAMAPOKE_AUTHORITY_GAMEPLAY) {
     case 0: snprintf(out, n, "%s", T(S_STATS)); break;
-#endif
     case 1: snprintf(out, n, T(S_POKEDEX_FMT), pet.registeredCount(), DEX_COUNT); break;
     case 2: snprintf(out, n, "%s", T(S_SETTINGS)); break;
     case 3: snprintf(out, n, "%s", T(S_RETIRE)); break;
@@ -7176,7 +7192,7 @@ void drawMenu() {
   for (int i = 0; i < MENU_ROWS; i++) {
     int y = MENU_ROW_Y(i);
     bool close = (i == MENU_ROWS - 1);
-    bool dead = (i == 3 && !pet.canRetireNow());   // an egg or a companion
+    bool dead = (i + TAMAPOKE_AUTHORITY_GAMEPLAY == 3 && !pet.canRetireNow());   // an egg or a companion
     gfx->fillRoundRect(MENU_X + 18, y, MENU_W - 36, MENU_ROW_H, 12,
                        close || dead ? UI_TRACK : UI_BG_DAY);
     gfx->drawRoundRect(MENU_X + 18, y, MENU_W - 36, MENU_ROW_H, 12, UI_INK);
@@ -7820,6 +7836,9 @@ void renderParty() {
   gfx->setCursor(CX - (int)strlen(head) * 9, 42);
   gfx->print(head);
 
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (!partyPick) shelfText("SWIPE LEFT: FARM", 68, 2);
+#endif
   // The normal button opens the expandable SD Box. If legacy NVS data or an
   // armed legacy swap exists, retain its old count so that storage is visible
   // and reachable until the transactional transfer work is implemented.

@@ -6,11 +6,11 @@ Local Standard and isolated Personal candidates for the Waveshare ESP32-S3-Touch
 
 ## First harvest
 
-1. Tap the top of Home, then **Berry Farm**. Tap any soil bed and **Plant seeds**. Pick a free seed. Seeds are unlimited, so spending the last dollar or feeding the last berry never blocks a new planting.
+1. From Home swipe **left** to Party/Box and **left again** to Berry Farm. The last Box page also leads to Farm. Tap any soil bed and **Plant seeds**. Pick a free seed. Seeds are unlimited, so spending the last dollar or feeding the last berry never blocks a new planting.
 2. Tap a bed and **Add helper**. Pick a Pokémon from the Box. To make one available, deposit it from Party first. A helper is optional. It stays in the Collection and keeps its stats.
 3. The soil changes through seed, sprout, leaves, flowers and fruit. Tap a bed for seconds remaining. A yellow **Pick** label means the bush is ready. Tap it and **Harvest**. Each plot waits indefinitely and never awards a second crop by itself.
 4. Open **Basket**, select a berry and feed it to the awake active Pokémon or sell it. Feeding uses the usual red, blue or green preference, fullness, affection and care rules. Regular care remains available. Sales credit the same wallet used by the Mart. **Sell all** requires confirmation.
-5. Tap **Back** or swipe to return one screen. **Home** closes the field. The Farm uses English labels like the Hybrid Mart.
+5. Tap **Back** or swipe to return one screen. Swipe right from the field to return to Party/Box or tap **Home** to go straight home. From Home swipe **right** for Battles and **right again** for the Mart. Swipe left to retrace the route. Swipe up or down on the Battles chooser for more regions. The Farm uses English labels like the Hybrid Mart.
 
 | Crop | Color | Time | Each | Two berries | With helper |
 | --- | --- | ---: | ---: | ---: | ---: |

@@ -1308,8 +1308,8 @@ static void martAndBag() {
         "first economy save keeps the preceding v1 player generation and publishes the v2 member");
 
   partyOpen = boxOpen = collectionOpen = false;
-  onSwipe(-1);
-  onSwipe(-1);        // HOME -> PARTY -> MART
+  onSwipe(1);
+  onSwipe(1);         // HOME -> BATTLES -> MART
   onTap(355, 375);    // next page: Super, Hyper, Full Heal, Protein
   onTap(233, 322);
   int yesTop, yesBottom, noTop, noBottom;
@@ -1323,7 +1323,7 @@ static void martAndBag() {
   check(committed().pokemon->trAtk == beforeTraining + 5 && !committed().player.economy.bag[IT_PROTEIN],
         "field BAG applies the vitamin and its debit together using the existing training cap");
   onTap(233, 409);
-  onSwipe(1); // Party -> Home
+  onSwipe(-1); // Battles -> Home
   check(!gameplayPersistence.buyItem(IT_MASTERBALL), "Master Balls are excluded from the shop");
 
   startWildBattle(25, 1);
@@ -2420,38 +2420,38 @@ static void navigationRegression() {
   bool cleanMenu = true;
   for (int i = 0; i < 4; ++i) {
     char label[64]; menuRowLabel(i, label, sizeof(label));
-    cleanMenu &= !strstr(label, "PARTY") && !strstr(label, "MART") && !strstr(label, "EXPLORE") && !strstr(label, "GYM");
+    cleanMenu &= !strstr(label, "FARM") && !strstr(label, "PARTY") && !strstr(label, "MART") && !strstr(label, "EXPLORE") && !strstr(label, "GYM");
   }
-  check(cleanMenu, "main menu has no duplicate Party/Box, Mart or Explore rows");
+  check(cleanMenu, "main menu has no Farm, Party/Box, Mart or Explore rows");
   auto screen = [](const char *name) { return !strcmp(SCREEN_NAME[uiCurrentScreen()], name); };
   auto drag = [](int from, int to) {
     nowMs += 30; g_touchX = from; g_touchY = 174; g_touchDown = true; gTouchIrq = true; handleTouch();
     nowMs += 30; g_touchX = to; gTouchIrq = true; handleTouch();
     nowMs += 30; g_touchDown = false; gTouchIrq = true; handleTouch();
   };
-  drag(340, 130);
-  check(partyOpen && !gymOpen, "real left drag routes Home to Party/Box");
-  drag(340, 130);
-  check(screen("mart") && !partyOpen, "second left drag enters Mart without a purchase");
-  drag(340, 130);
-  check(screen("mart") && gameplayPersistence.playerEconomy() == economy,
-        "Mart end boundary consumes left swipe without buying");
-  drag(130, 340);
-  check(partyOpen && !screen("mart"), "right drag returns Mart to Party");
-  drag(130, 340);
-  check(screen("main"), "right drag returns Party to Home");
-  onSwipe(-1); onSwipe(-1);
-  onTap(233, 174); // Ask to buy; a right swipe cancels before leaving.
-  onSwipe(1);
-  check(screen("mart") && gameplayPersistence.playerEconomy() == economy,
-        "right swipe cancels purchase confirmation without buying or navigating");
-  onSwipe(1);
-  check(partyOpen, "next separate swipe exits canceled purchase");
-  onSwipe(-1); onTap(233, 410);
-  check(partyOpen, "Mart Back returns to Party");
-  onSwipe(1);
-  onSwipe(1);
-  check(gymOpen && gymPick, "existing right swipe retains access to the gym region chooser");
+  drag(340,130); need(partyOpen && !gymOpen);
+  drag(340,130); need(screen("farm"));
+  drag(340,130); need(screen("farm"));
+  onTap(113,161); drag(130,340); need(screen("farm"));
+  drag(130,340); need(partyOpen && !screen("farm"));
+  onTap(233,340); render(); need(collectionOpen);
+  drag(340,130); need(screen("farm"));
+  drag(130,340); need(collectionOpen && boxOpen);
+  drag(130,340); need(partyOpen && !boxOpen);
+  drag(130,340); need(screen("main"));
+  drag(130,340); need(gymOpen && gymPick);
+  extern uint8_t rpickPage;
+  onSwipeV(-1); need(rpickPage==1);
+  drag(130,340); need(screen("mart"));
+  drag(130,340); need(screen("mart"));
+  onTap(233,174); drag(340,130);
+  need(screen("mart") && gameplayPersistence.playerEconomy()==economy);
+  drag(340,130); need(gymOpen && gymPick && rpickPage==1);
+  drag(130,340); onTap(233,410); need(gymOpen && gymPick);
+  onSwipeV(1); need(!rpickPage);
+  drag(340,130); need(screen("main"));
+  drag(130,340);
+  check(gymOpen && gymPick,"real swipes Farm / Party and Box / Home / Battles / Mart, modal cancel and region paging");
   for (bool chooser : {true, false}) {
     gymOpen = true; gymPick = chooser;
     const int top = chooser ? 336 : 376;
@@ -2539,15 +2539,20 @@ static void powerRegression() {
   tap(170,58);
   check(partyOpen && !boxOpen, "Box Party tab responds after wake");
   drag(340,174,130,174);
-  check(screen("mart"), "next horizontal swipe opens Mart");
+  need(screen("farm"));
+  drag(130,174,340,174); need(partyOpen);
+  drag(130,174,340,174); need(screen("main"));
+  drag(130,174,340,174); need(gymOpen && gymPick);
+  drag(130,174,340,174);
+  check(screen("mart"), "wake permits Farm and Mart paths through their own hubs");
   tap(233,174); // Ask to buy, then cancel with a separate swipe.
   drag(130,174,340,174);
   check(screen("mart") && gameplayPersistence.playerEconomy() == wakeEconomy,
         "Mart purchase controls and cancel respond without spending");
   tap(233,410);
-  check(partyOpen, "Mart Back touch returns to Party");
+  check(gymOpen && gymPick, "Mart Back touch returns to Battles");
   tap(233,395);
-  check(screen("main"), "Party close touch returns Home");
+  check(screen("main"), "Battles close touch returns Home");
   drag(233,320,233,150);
   check(screen("card"), "vertical swipe after wake opens creature card");
   drag(233,320,233,150);

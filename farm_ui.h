@@ -4,6 +4,7 @@ namespace Orchard {
 enum class Page : uint8_t { Closed, Field, Plot, Seeds, Crew, Basket, Fruit, Sale, Move };
 static Page page = Page::Closed;
 static uint8_t selected, fromPlot;
+static bool fromBox;
 static uint64_t moving;
 static uint32_t offset;
 static PokemonSnapshot choices[4];
@@ -59,13 +60,18 @@ static void refresh(int i) {
 }
 static void open() {
   close();
+  fromBox=boxOpen && collectionOpen;
+  partyOpen=boxOpen=collectionOpen=false;
   page=Page::Field;
   for (int i=0;i<FARM_PLOTS;++i) refresh(i);
 }
 static void back() {
   notice=nullptr;
   switch (page) {
-    case Page::Field: close(); break;
+    case Page::Field:
+      close(); partyOpen=true;
+      if (fromBox) { boxOpen=collectionOpen=true; collectionPageDirty=true; }
+      break;
     case Page::Seeds: case Page::Crew: page=Page::Plot; break;
     case Page::Fruit: page=Page::Basket; break;
     case Page::Sale: page=Page::Fruit; break;
@@ -96,7 +102,11 @@ static int py(int i) { return 161 + (i/3)*113; }
 static void tap(int x,int y) {
   notice=nullptr;
   const auto &farm=gameplayPersistence.farmView();
-  if (y>=391 && y<=446 && abs(x-CX)<82) { back(); return; }
+  if (y>=391 && y<=446 && abs(x-CX)<82) {
+    if (page==Page::Field) close();
+    else back();
+    return;
+  }
   if (page==Page::Field) {
     if (y>=337 && y<389 && abs(x-CX)<108) { page=Page::Basket; return; }
     for (int i=0;i<FARM_PLOTS;++i) if (abs(x-px(i))<=56 && abs(y-py(i))<=52) {

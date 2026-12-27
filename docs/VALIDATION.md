@@ -6,7 +6,7 @@ The Farm extends public RC5 at `c55cc451c6c24159ac170f826a429a0bbf17d52f`.
 The repository history and release audit place the private stabilization-5
 branch before the consolidated RC5 fixes. No upstream merge was required.
 
-The Windows native runner passed 50 Legacy, 40 Preview, three Standard Hybrid
+After the swipe revision both Hybrid profiles were rerun, including touch wake, reverse swipes and vertical region paging. Legacy and Preview results are carried forward from the preceding checkpoint. The Windows native runner passed 50 Legacy, 40 Preview, three Standard Hybrid
 and three Personal Hybrid suites. The Hybrid gameplay suite uses the sketch,
 not a separate implementation. It exercises real touch-down, hold and release
 events, six crops, five stages, the shared wallet, feeding, existing battles,

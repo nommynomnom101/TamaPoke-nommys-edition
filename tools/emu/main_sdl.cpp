@@ -557,7 +557,7 @@ int main(int argc, char **argv) {
               !gameplayPersistence.editStorage(OwnershipOperation::Deposit,0).committed() ||
               gameplayPersistence.farmAction(FarmAction::Assign,i,id)!=FarmResult::Ok) return 1;
         }
-        onTap(233,43); onTap(233,116);
+        onSwipe(-1); onSwipe(-1);
         for (int i=0;i<plots;++i) {
           onTap(113+120*(i%3),161+113*(i/3));
           onTap(233,165);
@@ -572,7 +572,7 @@ int main(int argc, char **argv) {
           const auto id=gameplayPersistence.farmView().plots[0].worker;
           onTap(233,415);
           if (!gameplayPersistence.editStorage(OwnershipOperation::Withdraw,0,id).committed()) return 1;
-          onTap(233,43); onTap(233,116); emuAdvanceMs(3000);
+          onSwipe(-1); onSwipe(-1); emuAdvanceMs(3000);
         }
         if (!strcmp(shot,"farm-basket")) {
           pet.update(millis());
@@ -581,9 +581,10 @@ int main(int argc, char **argv) {
         }
       } else if (!strcmp(shot, "mart")) {
         gameplayPersistence.recordSteps(240);
-        onSwipe(-1); onSwipe(-1);
+        onSwipe(1); onSwipe(1);
       } else if (!strcmp(shot, "menu")) onTap(233, 43);
       else if (!strcmp(shot, "clock")) { onTap(233, 43); onTap(233, 228); }
+      else if (!strcmp(shot, "party-hub")) onSwipe(-1);
       else if (!strcmp(shot, "box")) { onSwipe(-1); onTap(233, 344); }
       else if (!strcmp(shot, "explore")) { onSwipe(1); onTap(301, 358); }
       else if (!strcmp(shot, "gyms")) { onSwipe(1); }

@@ -16,6 +16,8 @@ Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles
 
 ## Features
 
+Swipe left twice from Home for Party/Box then Farm. Swipe right twice for Battles then Mart. Page Battle regions vertically.
+
 - [Grow berries in six plots](docs/FARM.md), assign Box helpers and feed or sell the harvest. Save a paired backup before upgrading. RC5 cannot read a Farm checkpoint.
 
 - Raise, level and evolve Pokémon from the full 809-species table. Choose moves and manage your party.

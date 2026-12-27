@@ -231,7 +231,7 @@ static void farmTouch() {
   PartyMon m{}; m.dex=7; m.level=8;
   uint64_t id=0; uint16_t exp=0;
   need(s.captureWild(m,id,false,exp) && s.editStorage(OwnershipOperation::Deposit,0).committed());
-  tap(233,43); tap(233,117);
+  onSwipe(-1); onSwipe(-1);
   need(!strcmp(SCREEN_NAME[uiCurrentScreen()],"farm"));
   const auto confirm=confirmUntil;
   touch(233,170,true); nowMs+=3500; touch(233,170,true); touch(233,170,false);
@@ -258,9 +258,9 @@ static void farmTouch() {
   need(s.playerEconomy().wallet==18 && !s.farmView().stock[0]);
   tap(233,415); tap(233,415);
   need(!strcmp(SCREEN_NAME[uiCurrentScreen()],"main"));
-  tap(233,43); tap(233,117); onSwipe(1);
+  onSwipe(-1); onSwipe(-1); onSwipe(1); need(partyOpen); onSwipe(1);
   check(!strcmp(SCREEN_NAME[uiCurrentScreen()],"main") && logicalCollectionCount()==1,
-        "Farm real touch menu, six plots, hold safety, add/remove helper, harvest, confirm sale, Home and swipe");
+        "Farm real touch field, six plots, hold safety, add/remove helper, harvest, confirm sale, Home and swipe");
 }
 
 static void farmStorageAndBalance() {

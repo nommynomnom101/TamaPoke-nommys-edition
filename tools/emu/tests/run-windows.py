@@ -177,7 +177,7 @@ class NativeRun:
                             *(f"{n}.obj" for n in objects), str(lib / "SDL2main.lib"),
                             str(lib / "SDL2.lib"), "shell32.lib"], "sdl.link.log"):
             return False
-        shots = ["starter", "gameplay", "mart", "menu", "clock", "box", "explore", "gyms", "ladder", "battle-art", "trial-art", "recovery", "home-level", "battle-level", "battle-reward", "training-max", "battle-switch-2", "farm-empty", "farm-partial", "farm-growing", "farm-ready", "farm-crew", "farm-seeds", "farm-plot", "farm-basket", "farm-away"] if self.hybrid else ["main" if self.boot else "starter"]
+        shots = ["starter", "gameplay", "mart", "menu", "clock", "box", "explore", "gyms", "ladder", "battle-art", "trial-art", "recovery", "home-level", "battle-level", "battle-reward", "training-max", "battle-switch-2", "farm-empty", "farm-partial", "farm-growing", "farm-ready", "farm-crew", "farm-seeds", "farm-plot", "farm-basket", "farm-away", "party-hub"] if self.hybrid else ["main" if self.boot else "starter"]
         with tempfile.TemporaryDirectory(dir=self.out) as fixture:
             root = Path(fixture)
             card = root / "sd"
