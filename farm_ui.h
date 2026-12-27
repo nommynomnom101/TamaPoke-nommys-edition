@@ -1,9 +1,10 @@
 #pragma once
 // Included by the sketch. Rendering never opens storage or mutates ownership.
 namespace Orchard {
-enum class Page : uint8_t { Closed, Field, Plot, Seeds, Crew, Basket, Fruit, Sale };
+enum class Page : uint8_t { Closed, Field, Plot, Seeds, Crew, Basket, Fruit, Sale, Move };
 static Page page = Page::Closed;
-static uint8_t selected;
+static uint8_t selected, fromPlot;
+static uint64_t moving;
 static uint32_t offset;
 static PokemonSnapshot choices[4];
 static uint16_t count;
@@ -68,6 +69,7 @@ static void back() {
     case Page::Seeds: case Page::Crew: page=Page::Plot; break;
     case Page::Fruit: page=Page::Basket; break;
     case Page::Sale: page=Page::Fruit; break;
+    case Page::Move: page=Page::Crew; break;
     default: page=Page::Field;
   }
 }
@@ -108,13 +110,25 @@ static void tap(int x,int y) {
       else if (x>CX && more) list(offset+4);
       return;
     }
-    for (int i=0;i<count;++i)
-      if (abs(y-(126+54*i))<25 && abs(x-CX)<148 && apply(FarmAction::Assign,choices[i].id)) {
-        page=Page::Field; message("Helper assigned"); return;
+    for (int i=0;i<count;++i) {
+      if (abs(y-(126+54*i))>=25 || abs(x-CX)>=148) continue;
+      const auto id=choices[i].id;
+      for (int j=0;j<FARM_PLOTS;++j) if (farm.plots[j].worker==id) {
+        if (j==selected) { message("Already here"); return; }
+        fromPlot=j; moving=id; page=Page::Move; return;
       }
+      if (apply(FarmAction::Assign,id)) { page=Page::Field; message("Helper assigned"); }
+      return;
+    }
     return;
   }
   if (abs(x-CX)>149) return;
+  if (page==Page::Move) {
+    if (abs(y-235)<=29 && apply(FarmAction::Move,moving)) {
+      refresh(fromPlot); refresh(selected); page=Page::Field; message("Helper moved");
+    }
+    return;
+  }
   for (int i=0;i<3;++i) if (abs(y-(165+i*70))<=29) {
     if (page==Page::Plot) {
       const auto &p=farm.plots[selected];
@@ -249,9 +263,12 @@ static void field(const FarmState &f) {
       gfx->fillRect(x-44,y+j,88,5,0x9226);
       gfx->fillRect(x-40,y+j+5,80,3,0xcbc9);
     }
-    const int plantX=x-(crew[i].dex ? 19 : 0);
+    const int plantX=x-(p.worker ? 19 : 0);
     plant(plantX,y+12,p,phase);
     portrait(i,x+24,y-8-(phase ? 2 : 0),phase);
+    if (p.worker && !crew[i].dex) {
+      board(x+24,y-32,40,18,Ink); textAt("AWAY",x+24,y-31,1,Cream);
+    }
     char label[10]="PLANT";
     if (p.crop) {
       if (p.ready()) strcpy(label,"PICK");
@@ -270,10 +287,15 @@ static void draw() {
   char line[40];
   if (page==Page::Field) field(f);
   else {
-    const char *title=page==Page::Plot ? "PLOT" : page==Page::Seeds ? "FREE SEEDS" :
+    const char *title=page==Page::Move ? "MOVE?" : page==Page::Plot ? "PLOT" : page==Page::Seeds ? "FREE SEEDS" :
                       page==Page::Crew ? "COLLECTION" : page==Page::Sale ? "SELL ALL?" : page==Page::Fruit ? BERRIES[selected].name : "BASKET";
     board(CX,50,216,46,Cream); textAt(title,CX,51,3);
-    if (page==Page::Crew) {
+    if (page==Page::Move) {
+      snprintf(line,sizeof(line),"PLOT %d  >  PLOT %d",fromPlot+1,selected+1);
+      board(CX,145,278,51,Cream); textAt(line,CX,146,2);
+      board(CX,235,298,58,Gold); textAt("MOVE HELPER",CX,236,2);
+      if (f.plots[selected].worker) textAt("Replaces this helper",CX,309,2);
+    } else if (page==Page::Crew) {
       if (!count) {
         textAt("No helpers here",CX,190,2);
         textAt("Move a Party member",CX,234,2);
@@ -283,10 +305,13 @@ static void draw() {
         const auto &m=choices[i];
         const int y=126+54*i;
         board(CX,y,300,47,Cream);
-        snprintf(line,sizeof(line),"%.11s  #%03u",m.nick[0] ? m.nick : DEX_TBL[m.dex].name,unsigned(m.dex));
+        const char *name=m.nick[0] ? m.nick : DEX_TBL[m.dex].name;
+        snprintf(line,sizeof(line),"%.11s  #%03u",name,unsigned(m.dex));
         for (int j=0;j<FARM_PLOTS;++j) if (f.plots[j].worker==m.id)
-          snprintf(line,sizeof(line),"%.11s  PLOT %d",DEX_TBL[m.dex].name,j+1);
-        textAt(line,CX,y,2);
+          snprintf(line,sizeof(line),"%.11s  PLOT %d",name,j+1);
+        textAt(line,CX,y-6,2);
+        snprintf(line,sizeof(line),"%sID %04X",m.shiny ? "SHINY  " : "",unsigned(m.id & 65535));
+        textAt(line,CX,y+11,1,Pine);
       }
       if (offset) { board(165,356,122,46,Cream); textAt("< PREV",165,357,2); }
       if (more) { board(301,356,122,46,Cream); textAt("NEXT >",301,357,2); }
@@ -308,7 +333,8 @@ static void draw() {
             else if (p.ready()) snprintf(line,sizeof(line),"HARVEST  +%d",crew[selected].dex?3:2);
             else snprintf(line,sizeof(line),"Growing  %u:%02u",unsigned(p.remaining/60),unsigned(p.remaining%60));
           } else if (i==1) strcpy(line,p.worker ? "CHANGE HELPER" : "ADD HELPER  +1");
-          else if (p.worker) snprintf(line,sizeof(line),"REMOVE %.11s",crew[selected].dex?DEX_TBL[crew[selected].dex].name:"AWAY");
+          else if (p.worker && !crew[selected].dex) strcpy(line,"AWAY - CLEAR");
+          else if (p.worker) snprintf(line,sizeof(line),"REMOVE %.11s",DEX_TBL[crew[selected].dex].name);
           else continue;
         } else if (page==Page::Seeds || page==Page::Basket) {
           indent=14;
@@ -327,7 +353,8 @@ static void draw() {
         if (indent) berry(CX-115,y+2,i,13);
         textAt(line,CX+indent,y+1,2);
       }
-      if (page==Page::Plot) textAt("2 berries + 1 with help",CX,359,2);
+      if (page==Page::Plot) textAt(f.plots[selected].worker && !crew[selected].dex ?
+          "Away - no bonus" : "2 berries + 1 with help",CX,359,2);
       if (page==Page::Basket) textAt("Tap to feed or sell",CX,359,2);
     }
   }

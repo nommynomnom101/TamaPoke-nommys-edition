@@ -2697,6 +2697,7 @@ static void powerRegression() {
 
 int main(int argc, char **argv) {
   setvbuf(stdout, nullptr, _IONBF, 0);
+  if (argc==2 && !strcmp(argv[1], "--export-farm-fixture")) return exportFarmPair();
   if (argc == 4 && (!strcmp(argv[1], "--inspect-pmeta") || !strcmp(argv[1], "--validate-pair"))) {
     // Only the in-memory NVS emulator receives the export. Never replay,
     // beginNormal, Party::begin, SD initialization, or write to the supplied tree.
@@ -2750,6 +2751,7 @@ int main(int argc, char **argv) {
   farmGameplay();
   farmInterruptions();
   farmDamageAndLimits();
+  farmStorageAndBalance();
   martAndBag();
   battleEconomyRegression();
   economyPowerCuts();

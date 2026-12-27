@@ -23,7 +23,9 @@ static void farmGameplay() {
   PokemonSnapshot before, after;
   need(s.farmWorker(id, before) == R::Ok);
   need(s.farmAction(A::Assign, 0, id) == R::Ok);
+  const auto working=nvs();
   need(s.farmAction(A::Assign, 1, id) == R::Busy);
+  need(s.farmAction(A::Assign, 0, id) == R::Busy && nvs()==working);
   need(s.farmAction(A::Assign, 1, LIVE_ID) == R::Missing);
   need(s.farmAction(A::Harvest, 0) == R::Invalid);
   const auto image = nvs();
@@ -73,7 +75,7 @@ static void farmGameplay() {
 static void farmInterruptions() {
   using A = FarmAction;
   using R = FarmResult;
-  for (auto action : {A::Plant,A::Assign,A::Harvest,A::Sell,A::Feed}) {
+  for (auto action : {A::Plant,A::Assign,A::Harvest,A::Sell,A::Feed,A::Move}) {
     unsigned boundaries = 0;
     for (cutAt = 1; cutAt <= 14; ++cutAt) {
       Fixture fixture;
@@ -82,7 +84,8 @@ static void farmInterruptions() {
       need(game.boot());
       auto &s = game.storage;
       uint64_t value = 1;
-      if (action == A::Assign) value = farmCatch(game, 4);
+      if (action == A::Assign || action == A::Move) value = farmCatch(game, 4);
+      if (action == A::Move) need(s.farmAction(A::Assign,1,value)==R::Ok);
       if (action == A::Harvest || action == A::Sell || action == A::Feed) {
         need(s.farmAction(A::Plant, 0, 1) == R::Ok);
         game.advance(900000);
@@ -106,6 +109,8 @@ static void farmInterruptions() {
       need(state.pokemon->id == LIVE_ID);
       if (action == A::Plant) need(!f.started || (p.crop == 1 && p.remaining == 900));
       if (action == A::Assign) need((!p.worker || p.worker == value) && logicalCollectionCount() == 1);
+      if (action == A::Move) need(((p.worker==value && !f.plots[1].worker) ||
+             (!p.worker && f.plots[1].worker==value)) && logicalCollectionCount()==1);
       if (action == A::Harvest) need((p.ready() && !f.stock[0]) || (!p.crop && f.stock[0] == 2));
       if (action == A::Sell) need((f.stock[0] == 2 && !state.player.economy.wallet) ||
                                  (f.stock[0] == 1 && state.player.economy.wallet == 6));
@@ -237,8 +242,12 @@ static void farmTouch() {
   }
   tap(113,161); tap(233,235); tap(233,126);
   need(s.farmView().plots[0].worker==id);
-  tap(113,161); tap(233,305);
-  need(!s.farmView().plots[0].worker);
+  tap(233,161); tap(233,235); tap(233,126);
+  need(s.farmView().plots[0].worker==id && !s.farmView().plots[1].worker);
+  tap(233,235);
+  need(!s.farmView().plots[0].worker && s.farmView().plots[1].worker==id);
+  tap(233,161); tap(233,305);
+  need(!s.farmView().plots[1].worker);
   tap(113,161); tap(233,235); tap(233,126);
   nowMs+=900000; pet.update(nowMs); lastInteract=nowMs;
   tap(113,161); tap(233,165);
@@ -252,4 +261,66 @@ static void farmTouch() {
   tap(233,43); tap(233,117); onSwipe(1);
   check(!strcmp(SCREEN_NAME[uiCurrentScreen()],"main") && logicalCollectionCount()==1,
         "Farm real touch menu, six plots, hold safety, add/remove helper, harvest, confirm sale, Home and swipe");
+}
+
+static void farmStorageAndBalance() {
+  using A=FarmAction;
+  using R=FarmResult;
+  Fixture fixture; legacy();
+  Game game; need(game.boot());
+  auto &s=game.storage;
+  const auto id=farmCatch(game,7);
+  const auto replacement=farmCatch(game,4);
+  const auto writes=SimSd::writeAttempts;
+  SimSd::usedBytes=65536;
+  need(s.farmAction(A::Assign,0,id)==R::Ok && s.farmAction(A::Assign,0,replacement)==R::Ok);
+  need(s.farmView().plots[0].worker==replacement && logicalCollectionCount()==2);
+  need(s.farmAction(A::Assign,1,id)==R::Ok);
+  need(s.farmAction(A::Move,0,id)==R::Ok && !s.farmView().plots[1].worker);
+  need(s.farmAction(A::Assign,0,0)==R::Ok);
+  for (int i=0;i<6;++i) need(s.farmAction(A::Plant,i,1)==R::Ok);
+  game.advance(900000);
+  for (int i=0;i<6;++i) need(s.farmAction(A::Harvest,i)==R::Ok);
+  need(s.farmAction(A::Sell,0,12)==R::Ok && s.playerEconomy().wallet==72);
+  need(!s.buyItem(IT_POKEBALL));
+  s.recordSteps(128);
+  need(s.buyItem(IT_POKEBALL));
+  need(!s.playerEconomy().wallet && s.playerEconomy().steps==128 && s.playerEconomy().bag[IT_POKEBALL]==4);
+  need(s.farmAction(A::Plant,0,2)==R::Ok && s.farmAction(A::Assign,0,id)==R::Ok);
+  check(writes==SimSd::writeAttempts && logicalCollectionCount()==2,
+        "Farm full readable SD performs no SD writes, replacement preserves ownership, 12 Cheri + 128 steps buy one ball and replant");
+  SimSd::usedBytes=0;
+  char path[64];
+  snprintf(path,sizeof(path),TAMAPOKE_COLLECTION_ROOT "/%08lx%08lx.pkm",(unsigned long)(id>>32),(unsigned long)uint32_t(id));
+  const auto image=nvs();
+  SimSd::failOpen=path;
+  PokemonSnapshot worker;
+  const auto blocked=s.farmWorker(id,worker);
+  SimSd::failOpen=nullptr;
+  need(blocked==R::Storage && nvs()==image);
+  Game again; need(again.boot());
+  need(again.storage.editStorage(OwnershipOperation::RemoveCollection,OWNERSHIP_COLLECTION,id).committed());
+  need(again.storage.farmWorker(id,worker)==R::Missing);
+  again.advance(2700000);
+  need(again.storage.farmAction(A::Harvest,0)==R::Ok);
+  check(again.storage.farmView().stock[1]==2 && !again.storage.farmView().plots[0].worker &&
+        logicalCollectionCount()==1, "Farm I/O fault withholds worker, removed ID earns no bonus and is never recreated");
+}
+
+// Produce synthetic paired input for comparing old and new read-only inspectors.
+static int exportFarmPair() {
+  if (fs::exists("sdcard") || fs::exists("nvs-save.bin")) return 1;
+  Fixture fixture; legacy();
+  Game game; need(game.boot());
+  const auto id=farmCatch(game,4);
+  need(game.storage.farmAction(FarmAction::Plant,0,2)==FarmResult::Ok);
+  need(game.storage.farmAction(FarmAction::Assign,0,id)==FarmResult::Ok);
+  std::vector<uint8_t> bytes(saveExportSize());
+  need(saveExport(bytes.data(),bytes.size())==bytes.size());
+  std::ofstream out("nvs-save.bin",std::ios::binary);
+  out.write((const char*)bytes.data(),bytes.size());
+  out.close();
+  if (!out) return 1;
+  fs::copy(fixture.card,"sdcard",fs::copy_options::recursive);
+  return 0;
 }

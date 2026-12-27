@@ -381,13 +381,22 @@ FarmResult GameplayPersistence::farmAction(FarmAction action, uint8_t index, uin
       p.remaining = BERRIES[p.crop - 1].seconds;
       break;
     case FarmAction::Assign:
+    case FarmAction::Move: {
+      if (action == FarmAction::Move && !value) return Result::Invalid;
       if (value) {
-        for (auto &other : f.plots) if (other.worker == value) return Result::Busy;
         auto status = farmWorker(value, worker);
         if (status != Result::Ok) return status;
+        FarmPlot *source = nullptr;
+        for (auto &other : f.plots) if (other.worker == value) source = &other;
+        if (source == &p || (source && action != FarmAction::Move)) return Result::Busy;
+        if (action == FarmAction::Move) {
+          if (!source) return Result::Missing;
+          source->worker = 0;
+        }
       }
       p.worker = value;
       break;
+    }
     case FarmAction::Harvest: {
       if (!p.ready()) return Result::Invalid;
       auto &count = f.stock[p.crop - 1];

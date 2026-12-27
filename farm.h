@@ -48,5 +48,5 @@ struct FarmState {
   }
 };
 
-enum class FarmAction : uint8_t { Plant, Harvest, Assign, Feed, Sell };
+enum class FarmAction : uint8_t { Plant, Harvest, Assign, Feed, Sell, Move };
 enum class FarmResult : uint8_t { Ok, Invalid, Busy, Missing, Full, Storage, Asleep };

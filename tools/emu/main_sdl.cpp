@@ -568,6 +568,12 @@ int main(int argc, char **argv) {
         if (!strcmp(shot,"farm-crew")) { onTap(113,161); onTap(233,235); }
         if (!strcmp(shot,"farm-seeds")) { onTap(113,161); onTap(233,165); }
         if (!strcmp(shot,"farm-plot")) onTap(113,161);
+        if (!strcmp(shot,"farm-away")) {
+          const auto id=gameplayPersistence.farmView().plots[0].worker;
+          onTap(233,415);
+          if (!gameplayPersistence.editStorage(OwnershipOperation::Withdraw,0,id).committed()) return 1;
+          onTap(233,43); onTap(233,116); emuAdvanceMs(3000);
+        }
         if (!strcmp(shot,"farm-basket")) {
           pet.update(millis());
           for (int i=0; i<3; ++i) { onTap(113+120*i,161); onTap(233,165); }
