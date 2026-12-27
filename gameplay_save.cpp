@@ -331,6 +331,17 @@ bool GameplayPersistence::saveNow() {
 }
 
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
+bool GameplayPersistence::prepareClockChange() {
+  if (!canMutate()) return false;
+  if (!farm.started) return true;
+  // If power fails between the hardware RTC write and its readback, do not
+  // spend the adjustment as offline growth on the next boot.
+  SaveState next;
+  if (!capture(*active, next, millis())) return false;
+  next.lifecycle.anchorUncertain = true;
+  return commit(next);
+}
+
 const FarmState &GameplayPersistence::farmView() {
   // Monotonic elapsed time while running (including ESP light sleep). Changing
   // the wall clock must never mature a crop. Keep sub-second time across saves.
@@ -343,7 +354,7 @@ const FarmState &GameplayPersistence::farmView() {
 }
 
 FarmResult GameplayPersistence::farmWorker(uint64_t id, PokemonSnapshot &out) const {
-  if (!canMutate() || sdBackupActive) return FarmResult::Storage;
+  if (!canMutate() || sdBackupActive || !sdReady) return FarmResult::Storage;
   if (!id || id == active->liveCollectionId) return FarmResult::Missing;
   const auto status = collection.readSnapshot(id, out);
   if (status == COLLECTION_NOT_FOUND) return FarmResult::Missing;
@@ -355,7 +366,7 @@ FarmResult GameplayPersistence::farmWorker(uint64_t id, PokemonSnapshot &out) co
 
 FarmResult GameplayPersistence::farmAction(FarmAction action, uint8_t index, uint64_t value) {
   using Result = FarmResult;
-  if (!canMutate() || sdBackupActive) return Result::Storage;
+  if (!canMutate() || sdBackupActive || !sdReady) return Result::Storage;
   if (index >= FARM_PLOTS) return Result::Invalid;
   SaveState next;
   Pet candidate = *active;

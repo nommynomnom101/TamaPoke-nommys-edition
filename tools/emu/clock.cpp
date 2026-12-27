@@ -11,6 +11,7 @@ static std::chrono::steady_clock::time_point g_tLast = std::chrono::steady_clock
 static uint64_t g_virtUs = 0;      // accumulated in us so the scaling cannot drift
 static uint32_t g_timeScale = 1;   // >1 makes in-game minutes pass faster
 
+void emuAdvanceMs(uint32_t ms) { g_virtUs += uint64_t(ms) * 1000; }
 void emuSetTimeScale(uint32_t s) { g_timeScale = s ? s : 1; }
 uint32_t emuTimeScale() { return g_timeScale; }
 

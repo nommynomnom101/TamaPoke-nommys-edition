@@ -162,7 +162,7 @@ static void playerSlots() {
   put32(second.data() + 16, 0x80000001u);
   reseal(second);
   check(store.load(out).status == Check::AmbiguousGeneration, "half-range player generations block");
-  put16(second.data() + 4, 3);
+  put16(second.data() + 4, 4);
   reseal(second);
   check(store.write(p).status == Check::UnsupportedVersion, "future player format blocks overwrite");
   nvs().erase(PLAYER_CHECKPOINT_KEY_B);

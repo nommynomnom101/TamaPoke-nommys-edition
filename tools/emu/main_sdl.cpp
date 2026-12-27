@@ -542,7 +542,38 @@ int main(int argc, char **argv) {
       pet.feedCandy();
       if (!pet.saveCritical()) return 1;
       render();
-      if (!strcmp(shot, "mart")) {
+      if (!strncmp(shot, "farm-", 5)) {
+        extern void emuAdvanceMs(uint32_t);
+        const bool empty = !strcmp(shot, "farm-empty") || !strcmp(shot,"farm-seeds");
+        const bool partial = !strcmp(shot, "farm-partial");
+        const bool growing = !strcmp(shot, "farm-growing");
+        const int plots = empty ? 0 : partial ? 3 : 6;
+        for (int i=0; i<plots; ++i) {
+          PartyMon m{};
+          const uint8_t dex[] = {1,4,7,2,5,8};
+          m.dex=dex[i]; m.level=8;
+          uint64_t id=0; uint16_t exp=0;
+          if (!gameplayPersistence.captureWild(m,id,false,exp) ||
+              !gameplayPersistence.editStorage(OwnershipOperation::Deposit,0).committed() ||
+              gameplayPersistence.farmAction(FarmAction::Assign,i,id)!=FarmResult::Ok) return 1;
+        }
+        onTap(233,43); onTap(233,116);
+        for (int i=0;i<plots;++i) {
+          onTap(113+120*(i%3),161+113*(i/3));
+          onTap(233,165);
+          onTap(233,165+70*(i%3));
+          if (!gameplayPersistence.farmView().plots[i].crop) return 1;
+        }
+        emuAdvanceMs(empty ? 0 : partial ? 4000 : growing ? 750000 : 7201000);
+        if (!strcmp(shot,"farm-crew")) { onTap(113,161); onTap(233,235); }
+        if (!strcmp(shot,"farm-seeds")) { onTap(113,161); onTap(233,165); }
+        if (!strcmp(shot,"farm-plot")) onTap(113,161);
+        if (!strcmp(shot,"farm-basket")) {
+          pet.update(millis());
+          for (int i=0; i<3; ++i) { onTap(113+120*i,161); onTap(233,165); }
+          onTap(233,362);
+        }
+      } else if (!strcmp(shot, "mart")) {
         gameplayPersistence.recordSteps(240);
         onSwipe(-1); onSwipe(-1);
       } else if (!strcmp(shot, "menu")) onTap(233, 43);

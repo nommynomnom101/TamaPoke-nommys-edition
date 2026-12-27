@@ -119,3 +119,137 @@ static void farmInterruptions() {
     printf("PROFILE Farm action %d: %u durable boundaries, double reboot stable\n", int(action), boundaries);
   }
 }
+
+static void farmDamageAndLimits() {
+  using A=FarmAction;
+  using R=FarmResult;
+  Fixture fixture;
+  legacy();
+  Game start;
+  need(start.boot());
+  need(start.storage.farmAction(A::Plant,0,1)==R::Ok);
+  SaveAuthorityResult refs;
+  const auto data=committed(&refs);
+  const char *member=refs.player.slot ? PLAYER_CHECKPOINT_KEY_B : PLAYER_CHECKPOINT_KEY_A;
+  const char *target=refs.player.slot ? PLAYER_CHECKPOINT_KEY_A : PLAYER_CHECKPOINT_KEY_B;
+  const char *intent=refs.authority.slot ? SAVE_AUTHORITY_KEY_A : SAVE_AUTHORITY_KEY_B;
+  const auto baseline=nvs();
+  need(baseline.at(member).size()==PLAYER_CHECKPOINT_V3_BYTES);
+  need(baseline.at(intent).size()==SAVE_AUTHORITY_INTENT_V3_BYTES);
+  std::vector<uint8_t> tkps(saveExportSize());
+  need(saveExport(tkps.data(),tkps.size())==tkps.size());
+  nvs().clear();
+  need(saveImport(tkps.data(),tkps.size()));
+  need(committed().player.farm.plots[0].remaining==900);
+  for (int fault=0;fault<3;++fault) {
+    nvs()=baseline;
+    if (!fault) nvs().erase(member);
+    else nvs()[member].back()^=0x55;
+    if (fault==2) nvs()[intent].back()^=0x55;
+    const auto broken=nvs();
+    Game recovered;
+    if (fault==2) need(!recovered.boot() && nvs()==broken);
+    else need(recovered.boot() && nvs().at(member)==baseline.at(member));
+  }
+  for (unsigned off : {0,1,13,14}) {
+    auto frame=baseline.at(member);
+    auto *bytes=frame.data()+CheckpointWire::HEADER;
+    bytes[PLAYER_PAYLOAD_V2_BYTES+off]=255;
+    PlayerState state;
+    need(!CheckpointWire::decodePlayer(bytes,state,PLAYER_PAYLOAD_V3_BYTES));
+  }
+  PlayerState duplicate=data.player;
+  duplicate.farm.plots[0].worker=duplicate.farm.plots[1].worker=123;
+  uint8_t payload[PLAYER_PAYLOAD_V3_BYTES];
+  need(!CheckpointWire::encodePlayer(duplicate,payload,sizeof(payload)));
+  check(true,"Farm TKPS roundtrip, exact single-member repair, dual damage blocks, invalid schema/stock/ID/time/crop rejected");
+
+  nvs()=baseline;
+  Game pending;
+  need(pending.boot());
+  sdReady=false;
+  need(pending.storage.farmAction(A::Plant,1,2)==R::Storage && nvs()==baseline);
+  sdReady=true;
+  sdBackupActive=true;
+  need(pending.storage.farmAction(A::Plant,1,2)==R::Storage && nvs()==baseline);
+  sdBackupActive=false;
+  nvsFaults().failWrites.insert(target);
+  need(pending.storage.farmAction(A::Plant,1,2)==R::Storage && !pending.storage.canMutate());
+  nvsFaults().reset();
+  Game recovered;
+  need(recovered.boot() && recovered.storage.farmView().plots[1].crop==2);
+  need(recovered.storage.prepareClockChange());
+  rtcSetEpoch(ANCHOR+80000);
+  Game interrupted;
+  need(interrupted.boot() && interrupted.storage.farmView().plots[0].remaining==900);
+  check(true,"Farm blocks absent SD/backup lock, replays failed player write and fences interrupted clock changes");
+
+  SaveAuthority writer;
+  auto full=committed();
+  full.player.farm.stock[0]=BAG_STACK_MAX;
+  full.player.farm.plots[0].remaining=0;
+  full.player.economy.wallet=WALLET_CAP;
+  need(writer.stageChange({inspectSavedOwnership},full).status==Status::Prepared);
+  need(writer.resume({inspectSavedOwnership}).status==Status::Committed);
+  Game capped;
+  need(capped.boot());
+  const auto image=nvs();
+  need(capped.storage.farmAction(A::Harvest,0)==R::Full &&
+       capped.storage.farmAction(A::Sell,0,1)==R::Full && nvs()==image);
+  const auto state=committed(&refs);
+  nvsFaults().shortBlobWrites[refs.player.slot ? PLAYER_CHECKPOINT_KEY_A : PLAYER_CHECKPOINT_KEY_B]=17;
+  need(capped.storage.farmAction(A::Feed,0)==R::Storage);
+  nvsFaults().reset();
+  Game fixed;
+  need(fixed.boot());
+  check(fixed.storage.farmView().stock[0]==98 && fixed.pet.fullness>state.pokemon->care->fullness &&
+        fixed.storage.farmView().plots[0].ready() && fixed.storage.playerEconomy().wallet==WALLET_CAP,
+        "Farm full stacks/wallet preserve crop, torn berry debit restores exact player and care together");
+}
+
+static void farmTouch() {
+  Fixture fixture;
+  legacy();
+  bindSketchToFixture();
+  extern bool screenOff, wasPressed, touchWakePending;
+  extern uint32_t lastInteract, confirmUntil;
+  extern uint8_t dimStage;
+  screenOff=wasPressed=touchWakePending=false;
+  dimStage=0; lastInteract=nowMs;
+  partyOpen=boxOpen=collectionOpen=menuOpen=battleOpen=wildOffer=false;
+  auto touch=[](int x,int y,bool down) {
+    nowMs+=40; g_touchX=x; g_touchY=y; g_touchDown=down; gTouchIrq=true;
+    handleTouch();
+  };
+  auto tap=[&](int x,int y) { touch(x,y,true); touch(x,y,false); render(); };
+  auto &s=gameplayPersistence;
+  PartyMon m{}; m.dex=7; m.level=8;
+  uint64_t id=0; uint16_t exp=0;
+  need(s.captureWild(m,id,false,exp) && s.editStorage(OwnershipOperation::Deposit,0).committed());
+  tap(233,43); tap(233,117);
+  need(!strcmp(SCREEN_NAME[uiCurrentScreen()],"farm"));
+  const auto confirm=confirmUntil;
+  touch(233,170,true); nowMs+=3500; touch(233,170,true); touch(233,170,false);
+  need(confirm==confirmUntil);
+  for (int i=0;i<6;++i) {
+    tap(113+120*(i%3),161+113*(i/3)); tap(233,165); tap(233,165+70*(i%3));
+    need(s.farmView().plots[i].crop==1+i%3);
+  }
+  tap(113,161); tap(233,235); tap(233,126);
+  need(s.farmView().plots[0].worker==id);
+  tap(113,161); tap(233,305);
+  need(!s.farmView().plots[0].worker);
+  tap(113,161); tap(233,235); tap(233,126);
+  nowMs+=900000; pet.update(nowMs); lastInteract=nowMs;
+  tap(113,161); tap(233,165);
+  need(s.farmView().stock[0]==3);
+  tap(233,362); tap(233,165); tap(233,305);
+  need(s.playerEconomy().wallet==0);
+  tap(233,235);
+  need(s.playerEconomy().wallet==18 && !s.farmView().stock[0]);
+  tap(233,415); tap(233,415);
+  need(!strcmp(SCREEN_NAME[uiCurrentScreen()],"main"));
+  tap(233,43); tap(233,117); onSwipe(1);
+  check(!strcmp(SCREEN_NAME[uiCurrentScreen()],"main") && logicalCollectionCount()==1,
+        "Farm real touch menu, six plots, hold safety, add/remove helper, harvest, confirm sale, Home and swipe");
+}

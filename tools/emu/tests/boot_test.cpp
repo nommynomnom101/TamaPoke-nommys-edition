@@ -303,7 +303,7 @@ static void checkpoints() {
   nvs()[SAVE_AUTHORITY_KEY_A] = goodCommit;
   check(runBoot(target).authority.authority.status == Check::AmbiguousGeneration, "conflicting authority generations block");
   auto &future = nvs().at(SAVE_AUTHORITY_KEY_A);
-  put16(future.data() + 4, 3);
+  put16(future.data() + 4, 4);
   put32(future.data() + 12, recordCrc(future.data(), future.size()));
   check(runBoot(target).authority.authority.status == Check::UnsupportedVersion, "future checkpoint blocks even with a known peer");
   nvs().erase(SAVE_AUTHORITY_KEY_A);

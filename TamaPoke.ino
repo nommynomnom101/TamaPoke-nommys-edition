@@ -59,15 +59,15 @@ static uint32_t recoveryAttempts = 0;
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 #if TAMAPOKE_PERSONAL_TEST
-#define FW_VERSION "3.12-community-rc.5-personal"
+#define FW_VERSION "3.12-farm-rc.1-personal"
 #else
-#define FW_VERSION "3.12-community-rc.5"
+#define FW_VERSION "3.12-farm-rc.1"
 #endif
 #else
 #if TAMAPOKE_AUTHORITY_BOOT
-#define FW_VERSION "3.12-community-rc.5-authority"
+#define FW_VERSION "3.12-farm-rc.1-authority"
 #else
-#define FW_VERSION "3.12-community-rc.5-legacy"
+#define FW_VERSION "3.12-farm-rc.1-legacy"
 #endif
 #endif
 
@@ -194,11 +194,12 @@ bool menuOpen = false;
 // the centre, and sqrt(233^2 - 160^2) = 169 means it can only span y 64..402.
 #define MENU_W 320
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-#define MENU_Y 104
-#define MENU_H 258
+#define MENU_Y 75
+#define MENU_H 316
 #define MENU_ROW_H 52
 #define MENU_ROW_GAP 6
-#define MENU_ROWS 4
+#define MENU_ROWS 5
+namespace Orchard { static void close(); }
 enum class ItemView : uint8_t { Closed, Mart, Field, Battle };
 static void openItemShelf(ItemView view);
 static bool gymActionTap(int16_t x, int16_t y, int top);
@@ -354,7 +355,7 @@ enum : uint8_t {
   SCR_LAN, SCR_PICK, SCR_BATTLE, SCR_WIN, SCR_LEARN, SCR_TRAIN, SCR_MENU,
   SCR_GAME, SCR_MAIN,
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  SCR_MART, SCR_BAG, SCR_EXPLORE,
+  SCR_MART, SCR_BAG, SCR_EXPLORE, SCR_FARM,
 #endif
   SCR_COUNT
 };
@@ -388,7 +389,7 @@ const char *const SCREEN_NAME[SCR_COUNT] = {
   "lan", "pick", "battle", "win", "learn", "train", "menu",
   "minigame", "main"
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  , "mart", "bag", "explore"
+  , "mart", "bag", "explore", "farm"
 #endif
 };
 
@@ -1259,6 +1260,7 @@ static void retryGameplaySave(uint32_t now) {
   cardOpen = trainOpen = movePickOpen = galleryOpen = clockOpen = kbOpen = false;
   gameOpen = sackOpen = spdOpen = playerOpen = exploreOpen = false;
   itemView = ItemView::Closed;
+  Orchard::close();
   gameplayPersistence.prepareRecoveryRetry();
   const auto storage = collection.availability();
   if (!sdReady || storage == COLLECTION_NOT_MOUNTED || storage == COLLECTION_IO_ERROR)
@@ -2059,6 +2061,10 @@ static void shelfText(const char *msg, int y, uint8_t size, uint16_t color = UI_
   gfx->print(msg);
 }
 
+void drawThumb(const uint8_t *, int, int, int, bool);
+void drawMap(const char *const *, int, int, int, int, bool);
+#include "farm_ui.h"
+
 static void renderItemShelf() {
   const auto &economy = gameplayPersistence.playerEconomy();
   const bool mart = itemView == ItemView::Mart;
@@ -2262,6 +2268,7 @@ void onSwipeV(int dir) {
   if (wildOffer) return;              // the encounter offer is modal
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (Orchard::page != Orchard::Page::Closed) { Orchard::back(); return; }
   if (exploreOpen) { exploreOpen = false; return; }
   if (itemView != ItemView::Closed) {
     if (pendingPurchase != ITEM_NONE) pendingPurchase = ITEM_NONE;
@@ -2846,6 +2853,7 @@ void partyTap(int16_t x, int16_t y) {
 void onSwipe(int dir) {
   if (wildOffer) return;              // the encounter offer is modal
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (Orchard::page != Orchard::Page::Closed) { Orchard::back(); return; }
   if (exploreOpen) { exploreStepRegion(-dir); return; }
   if (itemView != ItemView::Closed) {
     if (itemView == ItemView::Battle) {
@@ -3020,6 +3028,7 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (Orchard::page != Orchard::Page::Closed) { Orchard::tap(x, y); return; }
   if (exploreOpen) { exploreTap(x, y); return; }
   if (itemView != ItemView::Closed) { itemShelfTap(x, y); return; }
   // PARTY and Box are drawn ahead of a pending move offer. Route the tap to
@@ -3162,8 +3171,12 @@ void onTap(int16_t x, int16_t y) {
       if (y < ry || y > ry + MENU_ROW_H) continue;
       sfxPlay(SFX_TAP);
       menuOpen = false;
-      const int action = i + TAMAPOKE_AUTHORITY_GAMEPLAY;
+      const int action = i;
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+      if (action == 0) Orchard::open();
+#else
       if (action == 0) { cardOpen = true; cardPage = 1; }
+#endif
       else if (action == 1) {
         galleryOpen = true; galleryPick = true; rpickPage = 0; galleryDetail = 0;
         galleryFilter = GAL_ALL; galleryOrder = GAL_NUMBER; galleryInvalidate();
@@ -3515,6 +3528,7 @@ RTC_NOINIT_ATTR uint32_t gCrumbHeap;
 uint8_t uiCurrentScreen() {
   if (pet.awaitingStarter()) return starterRegionDone ? SCR_STARTER : SCR_REGION;
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (Orchard::page != Orchard::Page::Closed) return SCR_FARM;
   if (exploreOpen) return SCR_EXPLORE;
   if (itemView != ItemView::Closed) return itemView == ItemView::Mart ? SCR_MART : SCR_BAG;
 #endif
@@ -3594,6 +3608,7 @@ void render() {
     return;
   }
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (Orchard::page != Orchard::Page::Closed) { Orchard::draw(); return; }
   if (exploreOpen) { renderExplore(); return; }
   if (itemView != ItemView::Closed) { renderItemShelf(); return; }
 #endif
@@ -4207,6 +4222,11 @@ void applyClock() {
   uint32_t base = rtcReadVerifiedEpoch();
   if (!base) base = pet.lastSeenEpoch ? pet.lastSeenEpoch : 1767225600UL;
   uint32_t e = (base / 86400) * 86400 + (uint32_t)clockH * 3600 + (uint32_t)clockM * 60;
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (!gameplayPersistence.prepareClockChange()) {
+    clockNotice = "Clock checkpoint failed"; return;
+  }
+#endif
   rtcSetEpoch(e);
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
   const uint32_t verified = rtcReadVerifiedEpoch();
@@ -7131,8 +7151,12 @@ void renderCard() {
 
 // Row labels are built fresh each frame because two of them carry live counts.
 void menuRowLabel(int i, char *out, size_t n) {
-  switch (i + TAMAPOKE_AUTHORITY_GAMEPLAY) {
+  switch (i) {
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+    case 0: snprintf(out, n, "BERRY FARM"); break;
+#else
     case 0: snprintf(out, n, "%s", T(S_STATS)); break;
+#endif
     case 1: snprintf(out, n, T(S_POKEDEX_FMT), pet.registeredCount(), DEX_COUNT); break;
     case 2: snprintf(out, n, "%s", T(S_SETTINGS)); break;
     case 3: snprintf(out, n, "%s", T(S_RETIRE)); break;
@@ -7152,7 +7176,7 @@ void drawMenu() {
   for (int i = 0; i < MENU_ROWS; i++) {
     int y = MENU_ROW_Y(i);
     bool close = (i == MENU_ROWS - 1);
-    bool dead = (i + TAMAPOKE_AUTHORITY_GAMEPLAY == 3 && !pet.canRetireNow());   // an egg or a companion
+    bool dead = (i == 3 && !pet.canRetireNow());   // an egg or a companion
     gfx->fillRoundRect(MENU_X + 18, y, MENU_W - 36, MENU_ROW_H, 12,
                        close || dead ? UI_TRACK : UI_BG_DAY);
     gfx->drawRoundRect(MENU_X + 18, y, MENU_W - 36, MENU_ROW_H, 12, UI_INK);

@@ -48,6 +48,7 @@ public:
     return TAMAPOKE_PERSONAL_TEST && !started && lastResult.status == SaveAuthorityStatus::NewDevice;
   }
   const PlayerEconomy &playerEconomy() const { return economy; }
+  bool prepareClockChange();
   const FarmState &farmView();
   FarmResult farmWorker(uint64_t id, PokemonSnapshot &out) const;
   FarmResult farmAction(FarmAction action, uint8_t index, uint64_t value = 0);

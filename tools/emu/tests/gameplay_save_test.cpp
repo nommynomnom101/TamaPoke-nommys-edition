@@ -1279,7 +1279,7 @@ static void activationAndReleasePowerCuts() {
   }
 }
 
-#include <farm_cases.inc>
+#include "farm_cases.inc"
 
 static void martAndBag() {
   StepDetector walk, vibration, idle;
@@ -2749,6 +2749,7 @@ int main(int argc, char **argv) {
   activationAndReleasePowerCuts();
   farmGameplay();
   farmInterruptions();
+  farmDamageAndLimits();
   martAndBag();
   battleEconomyRegression();
   economyPowerCuts();
@@ -2760,6 +2761,7 @@ int main(int argc, char **argv) {
   stabilizationRecovery();
   stabilizationSettings();
   navigationRegression();
+  farmTouch();
   powerRegression();
   automaticRecovery();
   return failures != 0;
