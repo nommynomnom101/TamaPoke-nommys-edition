@@ -153,12 +153,13 @@ def beach():
         x,y=r.randrange(240),r.randrange(48,71)
         box(x,y,r.randrange(3,14),1,sea[3+y%2])
     # Spindrift, a small distant sail and its wake.
-    box(111,40,1,13,wood[0])
-    poly(glint,110,40,103,50,110,50)
-    poly(sand[0],113,43,113,50,117,50)
-    poly(wood[0],101,52,119,52,116,55,105,55)
-    box(105,55,20,1,sea[4])
-    if night: box(112,49,2,2,glint)
+    # The foe HP panel ends at source column 119.
+    box(131,37,1,16,wood[0])
+    poly(glint,130,37,122,50,130,50)
+    poly(sand[0],133,41,133,50,138,50)
+    poly(wood[0],121,52,139,52,136,55,125,55)
+    box(125,55,20,1,sea[4])
+    if night: box(132,49,2,2,glint)
     for x,y in [(97,64),(146,57),(174,70),(59,50)]:
         box(x,y,14,2,sea[4])
         box(x+5,y-2,6,2,sea[4])
@@ -174,7 +175,7 @@ def beach():
         box(x-2,y-2,2,1,glint)
     if night:
         for y in range(47,74,3):
-            box(123+r.randrange(10),y,r.randrange(3,11),1,glint)
+            box(123+r.randrange(10),y+9,r.randrange(3,11),1,glint)
 
 def rock(x,y,s):
     poly(stone[0],x-s,y,x-s+2,y-s//2,x-s//3,y-s,x+s//2,y-s+1,x+s,y-3,x+s,y)
