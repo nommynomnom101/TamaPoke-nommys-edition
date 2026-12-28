@@ -23,6 +23,8 @@ OTA = 0xe000
 FQBN = ("esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,"
         "PSRAM=opi,PartitionScheme=app3M_fat9M_16MB")
 VERSIONS = {
+    "3.12-farm-rc.1-tide2": "Hybrid",
+    "3.12-farm-rc.1-tide2-personal": "Personal",
     "3.12-farm-rc.1-tide1": "Hybrid",
     "3.12-farm-rc.1-tide1-personal": "Personal",
     "3.12-farm-rc.1": "Hybrid",

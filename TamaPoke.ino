@@ -25,6 +25,7 @@
 #include "linknow.h"
 #include "backs.h"
 #include "mart_art.h"
+#include "battlefields.h"
 static void drawBack(const BackScene &b, int y0);
 #include "badges.h"
 #include "avatars.h"
@@ -61,9 +62,9 @@ static uint32_t recoveryAttempts = 0;
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 #if TAMAPOKE_PERSONAL_TEST
-#define FW_VERSION "3.12-farm-rc.1-tide1-personal"
+#define FW_VERSION "3.12-farm-rc.1-tide2-personal"
 #else
-#define FW_VERSION "3.12-farm-rc.1-tide1"
+#define FW_VERSION "3.12-farm-rc.1-tide2"
 #endif
 #else
 #if TAMAPOKE_AUTHORITY_BOOT
@@ -4672,9 +4673,16 @@ static void drawBattleBack() {
   uint8_t bi = DEX_TBL[dex].biome;
   if (bi >= BACK_BIOMES) bi = 0;
   bool night = sceneHour() < 6 || sceneHour() >= 20;
-  const auto &scene = BACKS[bi][night ? 1 : 0];
-  gfx->fillRect(0, 0, 466, 30, scene.pal[scene.idx[120]]);
-  drawBack(scene, 30);
+  const auto &field = BATTLEFIELDS[bi][night ? 1 : 0];
+  // Spans never cross scanlines. Two native rows per authored row.
+  int x = 0, y = 0;
+  for (unsigned i = 0; i < field.count; ++i) {
+    const uint16_t span = field.runs[i];
+    const int width = (span >> 8) * 2;
+    gfx->fillRect(x, y, width, 2, field.palette[span & 255]);
+    x += width;
+    if (x == 466) { x = 0; y += 2; }
+  }
 }
 
 // Streams a side's sprite if it is not already the one loaded. Called whenever
@@ -5298,7 +5306,10 @@ static void btlHpBar(int x, int y, int w, const Combatant &c, uint16_t shown) {
   gfx->drawRoundRect(x, y, w, 14, 4, UI_INK);
 }
 
-static void btlSide(int tx, int ty, int sx, int sy, const Combatant &c, uint8_t who) {
+// drawThumb centers its input in the gallery cell.
+#define GAL_CELL 72
+
+static void btlSide(int tx, int ty, int footX, int footY, const Combatant &c, uint8_t who) {
   // the scenes are busy, so the name and bar sit on their own plate rather
   // than fighting the artwork for contrast
   int ph = (who == 0) ? 64 : 40;
@@ -5337,8 +5348,7 @@ static void btlSide(int tx, int ty, int sx, int sy, const Combatant &c, uint8_t 
     gfx->setCursor(tx + 18, ty + 28);
     gfx->print(T(AIL_STR[c.ailment]));
   }
-  // a platform under each creature, so they stand in the scene rather than
-  // floating over it
+  // One resting point per side for every sprite source. Motion stays relative.
   uint32_t now = millis();
   int ox = 0, oy = 0;
   bool flash = false;
@@ -5366,6 +5376,7 @@ static void btlSide(int tx, int ty, int sx, int sy, const Combatant &c, uint8_t 
     ox += ((left / 50) % 2) ? 5 : -5;      // jitter
   }
 
+  const int cx = footX + ox, ground = footY + oy;
   // Real PMD playback when the sprite streamed: attack while lunging, hurt
   // while flinching, idle otherwise. `has()` guards every one, because not
   // every species ships every action -- falling through to idle, and to the
@@ -5386,20 +5397,19 @@ static void btlSide(int tx, int ty, int sx, int sy, const Combatant &c, uint8_t 
     if (!a.frames) return;
     const int limit = who ? 88 : 120;
     const int span = max<int>(a.w, a.h);
-    const int cx = (who ? 310 : 108) + ox;
-    const int ground = (who ? 146 : 246) + oy;
     if (span <= limit) {
       drawPmdActM(mon, act, cx, ground, t, loop, false, min<int>(4, limit / span));
     } else {
       const int w = max<int>(1, a.w * limit / span);
       const int h = max<int>(1, a.h * limit / span);
-      const int top = ground - (a.base ? a.base : a.h) * h / a.h;
+      const int rows = a.base ? a.base : a.h;
+      const int visible = max<int>(1, rows * h / a.h);
       const auto *frame = a.data + (uint32_t)pmdFrameAt(a, t, loop) * a.w * a.h;
-      for (int y = 0; y < h; ++y) {
-        const auto *row = frame + (y * a.h / h) * a.w;
+      for (int y = 0; y < visible; ++y) {
+        const auto *row = frame + (((y + 1) * rows / visible) - 1) * a.w;
         for (int x = 0; x < w; ++x) {
           const uint8_t index = row[x * a.w / w];
-          if (index != 255) gfx->fillRect(cx - w / 2 + x, top + y, 1, 1, mon.pal[index]);
+          if (index != 255) gfx->fillRect(cx - w / 2 + x, ground - visible + y, 1, 1, mon.pal[index]);
         }
       }
     }
@@ -5408,16 +5418,26 @@ static void btlSide(int tx, int ty, int sx, int sy, const Combatant &c, uint8_t 
   const uint8_t *th = thumbs.get(c.dex);
   if (timerActive(btlHitUntil[who], now)) flash = ((btlHitUntil[who] - now) / 60) % 2 == 0;
   if (th) {
-    drawThumb(th, sx + ox, sy + oy, 3, flash);
+    const int scale = min<int>(3, (who ? 88 : 120) / max<int>(th[0], th[1]));
+    const uint8_t *pixels = th + 3 + th[2] * 2;
+    int end = th[0] * th[1];
+    while (end && pixels[end - 1] >= th[2]) --end;
+    const int rows = (end + th[0] - 1) / th[0];
+    drawThumb(th, cx - th[0] * scale / 2 - (GAL_CELL - th[0] * scale) / 2,
+              ground - rows * scale - (GAL_CELL - th[1] * scale) / 2, scale, flash);
   } else {
     // A missing image still has a visible, identifiable combatant.
     const int fi = flashIdxForDex(c.dex);
-    if (fi >= 0) drawMap(SPECIES[fi].sprite, SPRITE_H, sx + ox - 8, sy + oy + 4, 2, flash);
-    else if (c.dex >= 1 && c.dex <= DEX_COUNT) {
-      gfx->fillRoundRect(sx + ox, sy + oy + 12, 52, 46, 12, flash ? UI_WHITE : DEX_TBL[c.dex].accent);
-      gfx->drawRoundRect(sx + ox, sy + oy + 12, 52, 46, 12, UI_INK);
+    if (fi >= 0) {
+      const auto &map = SPECIES[fi].sprite;
+      int rows = SPRITE_H;
+      while (rows && strspn(map[rows - 1], ".") == SPRITE_W) --rows;
+      drawMap(map, SPRITE_H, cx - SPRITE_W, ground - 2 * rows, 2, flash);
+    } else if (c.dex >= 1 && c.dex <= DEX_COUNT) {
+      gfx->fillRoundRect(cx - 26, ground - 46, 52, 46, 12, flash ? UI_WHITE : DEX_TBL[c.dex].accent);
+      gfx->drawRoundRect(cx - 26, ground - 46, 52, 46, 12, UI_INK);
       gfx->setTextColor(UI_INK); gfx->setTextSize(2);
-      gfx->setCursor(sx + ox + 8, sy + oy + 27);
+      gfx->setCursor(cx - 18, ground - 31);
       gfx->printf("%03u", (unsigned)c.dex);
     }
   }
@@ -5548,8 +5568,8 @@ void renderBattle() {
 
   // x=82 not 58: at y=60 the round bezel starts around x=77, and a longer
   // name like BLASTOISE was losing its first characters off the edge
-  btlSide(82, 82, 300, 40, btlFoe, 1);    // foe reads top-left, sprite top-right
-  btlSide(250, 190, 76, 168, btlYou, 0);  // you read bottom-right, sprite bottom-left
+  btlSide(82, 82, 310, 146, btlFoe, 1);    // foe reads top-left, sprite top-right
+  btlSide(250, 190, 108, 246, btlYou, 0);  // you read bottom-right, sprite bottom-left
 
   // Waiting on the other device. Without this the screen is identical to the
   // one where it is your turn, so a tap that has been sent and a tap that was
@@ -7943,7 +7963,6 @@ void keyboardTap(int16_t x, int16_t y) {
 
 #define GAL_X 89
 #define GAL_Y 110
-#define GAL_CELL 72
 #define GAL_FILTER_X 53
 #define GAL_FILTER_Y 52
 #define GAL_FILTER_W 120
