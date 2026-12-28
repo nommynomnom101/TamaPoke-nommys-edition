@@ -29,9 +29,15 @@ def sky():
             box(r.randrange(240),r.randrange(38),1,1,'#adcdef')
         oval(129,13,7,7,glint)
         oval(132,10,6,6,skyblue)
-    for x,y in [(30,16),(86,11),(181,29),(223,15)]:
+    banks = {
+        0: [(29,16),(86,11),(181,29),(227,15)],
+        1: [(38,21),(105,28),(193,12)],
+        4: [(46,21),(92,15),(222,15)],
+        5: [(30,12),(76,20),(203,24)]}
+    for x,y in banks.get(biome, []):
         for dx,dy,w in [(-13,1,6),(-6,-1,7),(2,-4,8),(10,-1,6)]:
             oval(x+dx,y+dy,w,w-2,mist if night else glint)
+        oval(x-7,y-5,7,5,mist if night else glint)
         box(x-21,y+1,44,3,horizon if night else mist)
         box(x-26,y+4,52,2,horizon if night else mist)
 
@@ -146,6 +152,13 @@ def beach():
     for _ in range(54):
         x,y=r.randrange(240),r.randrange(48,71)
         box(x,y,r.randrange(3,14),1,sea[3+y%2])
+    # Spindrift, a small distant sail and its wake.
+    box(111,40,1,13,wood[0])
+    poly(glint,110,40,103,50,110,50)
+    poly(sand[0],113,43,113,50,117,50)
+    poly(wood[0],101,52,119,52,116,55,105,55)
+    box(105,55,20,1,sea[4])
+    if night: box(112,49,2,2,glint)
     for x,y in [(97,64),(146,57),(174,70),(59,50)]:
         box(x,y,14,2,sea[4])
         box(x+5,y-2,6,2,sea[4])
@@ -183,9 +196,15 @@ def forest():
         box(x+3,38,2,15,wood[0])
         foliage(x-15,y-3,10)
     for x in range(0,259,22):
-        foliage(x,10+abs(x-120)//5,20)
+        foliage(x,8+abs(x-120)//5+(x//22%3)*3,18+x//22%4)
     for x in range(-3,255,28):
-        foliage(x,-4,20)
+        foliage(x,-7+(x//28%3)*4,18+x//28%5)
+    for x,y in ((103,25),(73,33),(132,20),(186,29),(32,40)):
+        pen.line([(x,y),(x+3,y+6),(x+3,y+13),(x,y+17)],leaf[0],2)
+        for j in (3,8,12):
+            u=x+3+(2 if j%2 else -3)
+            oval(u,y+j,2,2,leaf[2])
+            box(u-1,y+j-1,2,1,leaf[3])
     for x in (48,81,143,168,210):
         for i in range(15):
             box(x+i//6,27+i,1,2,leaf[0])
@@ -207,14 +226,19 @@ def peak(x,y,w,colors,snow=False):
         poly(ice[2],x-15,y+16,x-10,y+14,x,y,x+20,y+19,x+9,y+14,x+7,y+19,x-1,y+10,x-9,y+19,x-9,y+14)
 
 def ledge(x,y,w,h):
+    # Broken strata with bevelled lips, seams and diagonal fracture lines.
     for i in range(0,h,9):
-        a=x+(i//9%2)*5
-        box(a,y+i,w,10,stone[0])
-        for j in range(a,a+w-12,16):
-            box(j+1,y+i,15,8,stone[1])
-            box(j+2,y+i,13,2,stone[2])
-            box(j+3,y+i+2,4,3,stone[2])
-            box(j+13,y+i+6,3,2,stone[0])
+        a=x+(i//9%2)*3
+        b=y+i
+        box(a,b,w,10,stone[0])
+        j=a
+        while j<a+w-5:
+            n=min(a+w-j,13+(j*7+i*5)%21)
+            bevel=min(n//2,3+(j+i)%5)
+            poly(stone[1],j,b+4,j+bevel,b,j+n-1,b,j+n-4,b+7,j+1,b+7)
+            poly(stone[2],j,b+4,j+bevel,b,j+n-2,b,j+n-5,b+2,j+bevel+2,b+2,j+2,b+5)
+            box(j+bevel,b+5,3,1,stone[2])
+            j+=n
     box(x,y-3,w,4,stone[2])
 
 def ridge():
@@ -228,10 +252,11 @@ def ridge():
         box(0,35,240,28,palette('ffd096','693654')[0])
         distant=palette('a95f60 cb7464 e99169','502e4c 633251 893f56')
         for x in (45,193): peak(x,32,81,distant)
-        for j in range(5):
-            oval(125+j*5,21-j*5,4+j*2,4+j,stone[0])
-            oval(124+j*5,19-j*5,4+j*2,3+j,stone[1])
-            oval(123+j*5,18-j*5,2+j,2+j//2,stone[2])
+        smoke=palette('755362 a67475 e9a47c','372d4c 58425e 895664')
+        for u,v,w in [(122,20,3),(126,16,4),(121,12,5),(129,9,7),(136,5,8),(146,5,5),(141,-1,7)]:
+            oval(u,v,w,w-1,smoke[0])
+            oval(u-1,v-1,w-1,w-2,smoke[1])
+            box(u-w+1,v-2,3,1,smoke[2])
         poly(stone[0],42,69,98,41,114,22,134,22,151,43,211,69)
         poly(stone[1],43,69,98,41,114,22,124,24,103,58,94,52)
         poly(stone[2],65,60,104,39,115,23,120,23,103,46)
@@ -276,7 +301,14 @@ def ridge():
         else:
             turf(x+7,y)
     if frozen:
-        for x,y in [(53,49),(68,53),(173,54)]:
+        # Break the hard edges with wind-loaded overhangs and icicles.
+        for x,y,w in [(-10,45,86),(165,50,80),(53,57,45),(135,61,43)]:
+            for u in range(x+3,x+w-3,8):
+                oval(u,y-2,6,3+(u%3),ice[2])
+                if u%5==1:
+                    poly(ice[1],u-1,y,u+3,y,u,y+9)
+                    box(u,y,1,5,ice[2])
+        for x,y in [(42,44),(60,45),(187,50)]:
             box(x-2,y-13,4,13,stone[0])
             for t in (6,13,20):
                 poly(leaf[0],x-10,y-t,x,y-t-16,x+10,y-t)
@@ -288,6 +320,16 @@ def ridge():
             box(x-2,y-h+5,4,2,ice[2])
         for _ in range(39): box(r.randrange(240),r.randrange(75),2,2,ice[2])
     elif not ash:
+        # A high rope crossing emerging from behind the ridge.
+        for x in (75,150):
+            box(x,38,4,17,wood[0])
+            box(x,38,2,14,wood[2])
+        for i in range(76):
+            y=41+i*(75-i)//190
+            box(77+i,y,1,1,wood[0])
+            box(77+i,y+6,1,3,wood[0])
+            if i%7!=0: box(77+i,y+6,1,1,wood[2])
+            if i%12==0: box(77+i,y,1,7,wood[1])
         # Switchback stair climbing the pass.
         for i in range(5):
             box(107-i*2,61+i*4,23+4*i,4,stone[1])
