@@ -8,6 +8,7 @@ import json
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT/"tools/art"
 SHEETS = [
+    ("mart", "mart_art.h", 233,180,1,1,"BackScene","MART_ART",'#include "backs.h"'),
     ("landscapes", "backs.h", 240,112,2,6, "BackScene", "BACKS", "#define BACK_BIOMES 6\nstruct BackScene { const uint16_t *pal; const uint8_t *idx; uint16_t w,h,palCount; };"),
     ("badges", "badges.h", 32,32,8,7,"BadgeArt","BADGES_ART","#define BADGE_PX 32\n#define BADGE_REGIONS 7\nstruct BadgeArt { const uint16_t *pal; const uint8_t *idx; };"),
     ("travelers","avatars.h",16,16,8,1,"AvatarArt","AVATARS","#define AVATAR_PX 16\n#define AVATAR_COUNT 8\nstruct AvatarArt { const uint8_t *idx; const uint16_t *pal; const char *name; };")
@@ -35,6 +36,7 @@ def build(check):
                 for r,g,b,a in tile.getdata():
                     color=(r>>3)<<11 | (g>>2)<<5 | b>>3
                     idx.append(pal.setdefault(color,len(pal)) if a else 255)
+                if kind=="BackScene": assert 255 not in idx
                 assert 2<len(pal)<=255 and len(idx)==w*h
                 headers.extend([array("uint16_t",sym+"p",list(pal)),array("uint8_t",sym+"i",idx)])
                 fields=sym+"p,"+sym+"i"

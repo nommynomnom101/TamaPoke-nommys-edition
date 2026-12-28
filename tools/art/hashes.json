@@ -1,6 +1,8 @@
 {
-  "tools/art/landscapes.png": "358f89edc935fbd0d6372b18374af218ac56614c5c57efd3c1b551b3a7f10c09",
-  "backs.h": "1941446f55fda4ce625c1e4d2cd02a209f36d6c390c3eb28f3be9d8a386a1d33",
+  "tools/art/mart.png": "39c0a6f0efebd1e9c6a271a3fcff25a54eb8f763001ec9c8aae82aca35c2542c",
+  "mart_art.h": "a2b51281ecf5099f4cff810ba0f73a62077502b6eb11c0471abf2ac5c9e65d16",
+  "tools/art/landscapes.png": "cb8d0e5031ddd46d364e22c99eece979adf425da1318929b79c2b442d0484ea3",
+  "backs.h": "c07f04f25c776959d9c5bee5a4bf114db6991851f5769f98e6d42fce1c3ef424",
   "tools/art/badges.png": "5acf68b66c2229f0a8ea6457adb97ab5dc83734359a9a85863cd93dff6c18301",
   "badges.h": "fd1e77f1d7b8dbafbbd05c083281bbf6aa9175d06f9012363d70bfb3ea6bab76",
   "tools/art/travelers.png": "0c18ef42462c7c6f2db0d3c85b21c8095cee18a8f1cfa3ed3cc6155452094b55",
