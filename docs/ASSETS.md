@@ -1,5 +1,7 @@
 # Artwork and regional sprites
 
+The local [Tide 1 candidate](TIDE.md) uses a new environment sheet and an embedded Mart interior. The rc.3 and Farm screenshots below are historical.
+
 Hybrid embeds twelve 240 × 112 battle scenes, eight 16 × 16 traveler avatars, seven sets of eight 32 × 32 badges and the nine upstream hand-drawn starter sprites. The original small icons and egg patterns remain in the firmware. The game uses a built-in or text fallback for other species when card art is absent. Hybrid requires a writable FAT32 card for gameplay.
 
 | Embedded asset | Firmware artwork |

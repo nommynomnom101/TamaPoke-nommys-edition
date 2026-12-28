@@ -2,6 +2,7 @@
 from hashlib import sha256
 from pathlib import Path
 import json
+import tempfile
 import subprocess
 from PIL import Image, ImageDraw
 
@@ -15,11 +16,31 @@ def digest(path):
 
 def record(suffix):
     old,new=[build/stage/('windows-native-hybrid'+suffix) for stage in ('tide-before','tide-after')]
-    farm={p.name:digest(p) for p in old.glob('farm-*.ppm')}
-    assert len(farm)==9 and all(digest(new/name)==value for name,value in farm.items())
     results=json.loads((new/'test-summary.json').read_text())
+    farm={p.name:digest(p) for p in old.glob("farm-*.ppm") if "probe" not in p.name}
+    assert len(farm)==9
+    for name,value in farm.items():
+        if digest(new/name)==value:
+            continue
+        # Ready uses millis()/420. Retain mismatched originals and require
+        # identical independent samples of the same phase on BOTH builds.
+        assert name=="farm-ready.ppm",name
+        sets=[]
+        for d in (old,new):
+            samples=[]
+            for i in range(6):
+                frame=d/f"farm-ready-probe{i}.ppm"
+                if not frame.exists():
+                    with tempfile.TemporaryDirectory(dir=d) as tmp:
+                        subprocess.run([d/"tamapoke-emu.exe","--shot","farm-ready","--out",frame],
+                                       cwd=tmp,check=True,stdout=subprocess.DEVNULL)
+                samples.append(digest(frame))
+            sets.append(samples)
+        assert sets[0]==sets[1] and digest(new/name) in sets[0]
+        results["readyPhaseSamples"]=sets
     assert results['passed']==3 and not results['failed']
-    results['farmFrames']=farm
+    results['farmBaseline']=farm
+    results['farmFrames']={n:digest(new/n) for n in farm}
     for suite in results['suites']:
         results[suite]=sum(line.startswith(b'PASS') for line in (new/(suite+'.run.log')).read_bytes().splitlines())
     for stage,d in [('before',old),('after',new)]:
@@ -40,7 +61,7 @@ def record(suffix):
 
 subprocess.run(['git','diff','--exit-code','recovery/pre-tide','--','farm.h','farm_ui.h',
                 'tools/emu/tests/farm_cases.inc','docs/screens/farm*'],cwd=ROOT,check=True)
-results={s or 'standard':record(s) for s in ('','-personal')}
+results={"standard":record(""),"personal":record("-personal")}
 (out/'results.json').write_text(json.dumps(results,indent=2))
 a=Image.open(ROOT/'tools/art/landscapes.png')
 a.resize((1440,2016),Image.Resampling.NEAREST).save(out/'enlarged.png')
@@ -51,4 +72,4 @@ for i,name in enumerate(['route-day','route-gym','route-explore','mart-buy','mar
     grid.paste(Image.open(build/'tide-after/windows-native-hybrid'/(name+'.png')),(466*(i%3),466*(i//3)),mask)
 grid.save(out/'routes.png')
 for edition,data in results.items():
-    print(edition,{suite:data[suite] for suite in data['suites']},'Farm identical',len(data['farmFrames']))
+    print(edition,{suite:data[suite] for suite in data['suites']},'Farm comparisons',len(data['farmFrames']))

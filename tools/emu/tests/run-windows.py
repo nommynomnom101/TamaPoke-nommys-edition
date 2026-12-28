@@ -45,7 +45,10 @@ class NativeRun:
         self.args = args
         self.boot = args.mode != "legacy"
         self.hybrid = args.mode == "hybrid"
-        self.out = ROOT / "build" / os.getenv("TAMA_NATIVE_DIR", "") / f"windows-native-{args.mode}{'-personal' if args.personal else ''}"
+        batch = os.getenv("TAMA_NATIVE_DIR", "")
+        if batch and not re.fullmatch(r"[a-zA-Z0-9_-]+", batch):
+            raise ValueError("TAMA_NATIVE_DIR must be a single directory name")
+        self.out = ROOT / "build" / batch / f"windows-native-{args.mode}{'-personal' if args.personal else ''}"
         self.out.mkdir(parents=True, exist_ok=True)
         self.tests = [source for source in sorted(TESTS.glob("*_test.cpp")) if self.includes(source.stem)]
         sprites = args.sprites.resolve() if args.sprites else self.out / "mons"

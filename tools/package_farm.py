@@ -36,9 +36,9 @@ def verify_sources(build):
     return inputs
 
 
-def candidate(build, mode, revision, output):
+def candidate(build, mode, revision, output, tide=False):
     info = firmware(build)
-    version = VERSION + ("-personal" if mode == "Personal" else "")
+    version = VERSION + ("-tide1" if tide else "") + ("-personal" if mode == "Personal" else "")
     require(info["mode"] == mode and info["version"] == version, "Wrong candidate")
     inputs = verify_sources(build)
     args = (build / "flash_args").read_text().splitlines()
@@ -60,7 +60,7 @@ def candidate(build, mode, revision, output):
             files["TamaPoke.ino.bootloader.bin"] == info["boot"] and
             files["TamaPoke.ino.partitions.bin"] == info["table"], "Build changed during inspection")
     parts = [dict(path=i["path"], offset=i["offset"]) for i in images]
-    manifest = dict(name="TamaPoke Farm " + ("Standard" if mode == "Hybrid" else mode),
+    manifest = dict(name=("TamaPoke Tide " if tide else "TamaPoke Farm ") + ("Standard" if mode == "Hybrid" else mode),
                     version=version, builds=[dict(chipFamily="ESP32-S3", parts=parts)])
     metadata = dict(version=version, mode=mode, revision=revision, fqbn=FQBN,
                     hardwareValidated=False, publicRelease=False, images=images,
@@ -71,6 +71,8 @@ def candidate(build, mode, revision, output):
     for name in ("LICENSE", "CREDITS.md", "docs/FARM.md", "docs/CONTROLLED-VALIDATION.md"):
         files[name] = (ROOT / name).read_bytes()
     files["docs/screens/farm-ready.png"] = (ROOT / "docs/screens/farm-ready.png").read_bytes()
+    if tide:
+        files["docs/TIDE.md"] = (ROOT / "docs/TIDE.md").read_bytes()
     files["flash_args"] = (build / "flash_args").read_bytes()
     files["README.txt"] = (
         f"{manifest['name']} {version}\nLocal spare-board candidate. Hardware validation pending.\n"
@@ -100,12 +102,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("hybrid", "personal", "output"):
         parser.add_argument("--" + flag, type=Path, required=True)
+    parser.add_argument("--tide", action="store_true", help="Validate and label Tide 1 images")
     args = parser.parse_args()
     require(not git("status", "--porcelain"), "Commit and verify the candidate first")
     revision = git("rev-parse", "HEAD")
     checksums = []
     for mode, path in [("Hybrid", args.hybrid), ("Personal", args.personal)]:
-        pkg = candidate(path, mode, revision, args.output)
+        pkg = candidate(path, mode, revision, args.output, args.tide)
         checksums.append(f"{sha(pkg.read_bytes())}  {pkg.name}\n")
     with (args.output / "SHA256SUMS.txt").open("x", encoding="utf8", newline="\n") as out:
         out.writelines(checksums)
