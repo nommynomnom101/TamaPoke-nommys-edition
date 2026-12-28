@@ -45,7 +45,7 @@ class NativeRun:
         self.args = args
         self.boot = args.mode != "legacy"
         self.hybrid = args.mode == "hybrid"
-        self.out = ROOT / "build" / f"windows-native-{args.mode}{'-personal' if args.personal else ''}"
+        self.out = ROOT / "build" / os.getenv("TAMA_NATIVE_DIR", "") / f"windows-native-{args.mode}{'-personal' if args.personal else ''}"
         self.out.mkdir(parents=True, exist_ok=True)
         self.tests = [source for source in sorted(TESTS.glob("*_test.cpp")) if self.includes(source.stem)]
         sprites = args.sprites.resolve() if args.sprites else self.out / "mons"

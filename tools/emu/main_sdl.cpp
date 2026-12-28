@@ -211,9 +211,11 @@ void nvsSave(const char *path) {
 
 // the sketch
 void emuSetSpriteDir(const char *);
+#include "dex.h"
 void startBattle(int16_t dex, uint8_t lvl);
 void startWildBattle(int16_t dex, uint8_t lvl);
 void battleTap(int16_t x, int16_t y);
+extern bool battleOpen;
 extern Combatant btlYou, btlFoe;
 extern uint32_t btlLungeUntil[2], btlHitUntil[2];
 extern uint8_t btlMenu;
@@ -578,6 +580,29 @@ int main(int argc, char **argv) {
           pet.update(millis());
           for (int i=0; i<3; ++i) { onTap(113+120*i,161); onTap(233,165); }
           onTap(233,362);
+        }
+      } else if (!strcmp(shot,"route-gym")) {
+        onSwipe(1); onTap(233,138); onTap(233,130); onTap(300,370);
+        if (!battleOpen) return 1;
+      } else if (!strcmp(shot,"route-explore")) {
+        onSwipe(1); onTap(301,358); onTap(233,320);
+        if (!battleOpen) return 1;
+      } else if (!strcmp(shot,"route-day")) {
+        pet.lastSeenEpoch = 12 * 3600;
+      } else if (!strncmp(shot, "tide-", 5) && strlen(shot)==8) {
+        int id = 1;
+        while (id <= DEX_COUNT && DEX_TBL[id].biome != shot[5]-'0') ++id;
+        if (id > DEX_COUNT) return 1;
+        pet.lastSeenEpoch = (shot[6]=='n' ? 22 : 12)*3600;
+        if (shot[7]=='w') startWildBattle(id, 7);
+        else startBattle(id, 7);
+      } else if (!strncmp(shot, "mart-", 5)) {
+        if (strcmp(shot,"mart-low")) for (int n=0; n<10; ++n) gameplayPersistence.recordSteps(240);
+        onSwipe(1); onSwipe(1);
+        if (!strcmp(shot,"mart-page")) onTap(356,370);
+        else {
+          onTap(210,173);
+          if (!strcmp(shot,"mart-buy")) onTap(233,230);
         }
       } else if (!strcmp(shot, "mart")) {
         gameplayPersistence.recordSteps(240);
