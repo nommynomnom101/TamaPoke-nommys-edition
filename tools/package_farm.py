@@ -36,9 +36,9 @@ def verify_sources(build):
     return inputs
 
 
-def candidate(build, mode, revision, output, tide=False):
+def candidate(build, mode, revision, output, tide=None):
     info = firmware(build)
-    version = VERSION + ("-tide1" if tide else "") + ("-personal" if mode == "Personal" else "")
+    version = VERSION + (f"-tide{tide}" if tide else "") + ("-personal" if mode == "Personal" else "")
     require(info["mode"] == mode and info["version"] == version, "Wrong candidate")
     inputs = verify_sources(build)
     args = (build / "flash_args").read_text().splitlines()
@@ -73,6 +73,8 @@ def candidate(build, mode, revision, output, tide=False):
     files["docs/screens/farm-ready.png"] = (ROOT / "docs/screens/farm-ready.png").read_bytes()
     if tide:
         files["docs/TIDE.md"] = (ROOT / "docs/TIDE.md").read_bytes()
+        if tide == 2:
+            files["docs/TIDE2.md"] = (ROOT / "docs/TIDE2.md").read_bytes()
     files["flash_args"] = (build / "flash_args").read_bytes()
     files["README.txt"] = (
         f"{manifest['name']} {version}\nLocal spare-board candidate. Hardware validation pending.\n"
@@ -80,7 +82,8 @@ def candidate(build, mode, revision, output, tide=False):
         "Full layout installation changes the boot selection and can destroy progress.\n"
         "For an existing game use the paired application-only procedure in the source checkout.\n"
         "Keep a verified matching pre-Farm flash and card pair. RC5 cannot read Farm saves.\n"
-        "See docs/FARM.md for controls, save compatibility and validation limits.\n").encode()
+        "See docs/FARM.md for controls, save compatibility and validation limits.\n"
+        + ("Read docs/TIDE2.md for this battle revision and application-only precautions.\n" if tide==2 else "")).encode()
     files["SHA256SUMS.txt"] = "".join(f"{sha(data)}  {name}\n" for name, data in files.items()).encode()
     folder = output / version
     folder.mkdir(parents=True, exist_ok=False)
@@ -102,7 +105,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("hybrid", "personal", "output"):
         parser.add_argument("--" + flag, type=Path, required=True)
-    parser.add_argument("--tide", action="store_true", help="Validate and label Tide 1 images")
+    parser.add_argument("--tide", nargs="?", const=1, type=int, choices=(1, 2), help="Tide generation (default 1 when supplied)")
     args = parser.parse_args()
     require(not git("status", "--porcelain"), "Commit and verify the candidate first")
     revision = git("rev-parse", "HEAD")
