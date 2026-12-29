@@ -63,9 +63,9 @@ static uint32_t recoveryAttempts = 0;
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 #if TAMAPOKE_PERSONAL_TEST
-#define FW_VERSION "3.12-farm-rc.1-tide4-personal"
+#define FW_VERSION "3.12-farm-rc.1-tide5-personal"
 #else
-#define FW_VERSION "3.12-farm-rc.1-tide4"
+#define FW_VERSION "3.12-farm-rc.1-tide5"
 #endif
 #else
 #if TAMAPOKE_AUTHORITY_BOOT
@@ -621,6 +621,7 @@ uint8_t pickPage = 0;
 #define PICK_BTN_H UI_TAP_MIN
 #define PICK_BACK_X (233 - PICK_BTN_W - 7)
 #define PICK_GO_X (233 + 7)
+#include "trainer_picker.h"
 bool playerOpen = false;
 // One badge page per gym region, then the medals. Three ladders will not fit on
 // one page, and the page you are on IS the region -- no extra control needed,
@@ -2321,7 +2322,7 @@ void onSwipeV(int dir) {
     sfxPlay(SFX_TAP);
     return;
   }
-  if (playerOpen) { playerOpen = false; return; }
+  if (playerOpen) { if (TrainerPicker::open) TrainerPicker::open=false; else playerOpen = false; return; }
   if (trainOpen) { trainOpen = false; return; }
   if (movePickOpen) { movePickOpen = false; return; }
   if (boxOpen) {
@@ -2932,6 +2933,7 @@ void onSwipe(int dir) {
     return;
   }
   if (playerOpen) {   // horizontal pages it, like the card and the gallery
+    if (TrainerPicker::open) { TrainerPicker::page(TrainerPicker::start/8+(dir>0?-1:1)); return; }
     int p = (int)playerPage + (dir > 0 ? -1 : 1);
     if (p < 0 || p >= PLAYER_PAGES) playerOpen = false;
     else playerPage = (uint8_t)p;
@@ -3084,6 +3086,7 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (playerOpen) {
+    if (TrainerPicker::open) { TrainerPicker::tap(x,y); return; }
     if (playerPage == 0 && y >= 32 && y < 68) {   // the name: rename yourself
       openKeyboardFor(KB_TRAINER);
       sfxPlay(SFX_TAP);
@@ -3091,6 +3094,7 @@ void onTap(int16_t x, int16_t y) {
     }
     // the avatar is the only other live target; everything else backs out
     if (playerPage == 0 && x > CX - 40 && x < CX + 40 && y > 70 && y < 146) {
+      if (trainerLibrary.count) { TrainerPicker::begin(pet.avatar); return; }
       pet.avatar = (uint8_t)((pet.avatar + 1) % AVATAR_COUNT);
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
       pet.saveCritical();
@@ -6112,8 +6116,10 @@ static void renderProfile() {
     return;
   }
   profilePanel(67,76,92);
-  drawAvatar(pet.avatar, CX-AVATAR_PX*2, 72, 4);
-  profileText(portraits.valid ? portraits.name(pet.avatar) : AVATARS[pet.avatar%AVATAR_COUNT].name, 145, 1, UI_INK);
+  TrainerPicker::load(pet.avatar);
+  if (TrainerPicker::haveChoice) TrainerPicker::paint(TrainerPicker::current,CX-32,72,4);
+  else drawAvatar(pet.avatar, CX-AVATAR_PX*2, 72, 4);
+  profileText(TrainerPicker::haveChoice ? TrainerPicker::current.label() : portraits.valid ? portraits.name(pet.avatar) : AVATARS[pet.avatar%AVATAR_COUNT].name, 145, 1, UI_INK);
   profileText(T(S_AVATAR_HINT), 157, 1, 0x1950);
   profilePanel(171,100,360);
   char line[44];
@@ -6210,6 +6216,7 @@ static void renderPlayerMedals() {
 void renderPlayer() {
   gfx->fillScreen(RGB565_BLACK);
   gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
+  if (TrainerPicker::open) { TrainerPicker::render(); gfx->flush(); return; }
   if (!playerPage) renderProfile();
   else if (playerPage <= GYM_REGIONS) renderPlayerBadges();
   else renderPlayerMedals();

@@ -18,6 +18,7 @@ static uint32_t sdBackupLastMs = 0;
 static const uint32_t SD_BACKUP_TIMEOUT_MS = 120000UL;
 SdThumbs thumbs;
 PortraitPack portraits;
+TrainerLibrary trainerLibrary;
 
 void sdBackupPoll(uint32_t nowMs) {
   if (sdBackupActive && nowMs - sdBackupLastMs > SD_BACKUP_TIMEOUT_MS) {
@@ -131,11 +132,30 @@ void PmdMon::unload() {
   loaded = false;
 }
 
+bool readTrainerRows(unsigned index, TrainerRecord *out, unsigned count) {
+  if (!sdReady || sdBackupActive) return false;
+  File f=openArt("/mons/portraits.bin");
+  if (trainerLibrary.fetch(f,index,out,count)) return true;
+  f.close();
+  File backup=SD_MMC.open("/mons/portraits.bin.tp-old",FILE_READ);
+  return trainerLibrary.fetch(backup,index,out,count);
+}
+
 bool SdThumbs::load() {
   clear();
   portraits.valid = false;
+  trainerLibrary.count=0;
   if (!sdReady) return false;
-  portraits.read(SD_MMC.open("/mons/portraits.bin", FILE_READ));
+  {
+    for (const char *path : {"/mons/portraits.bin", "/mons/portraits.bin.tp-old"}) {
+      File portrait=SD_MMC.open(path, FILE_READ);
+      if (portrait && portrait.size()==668) portraits.read(portrait);
+      else TrainerLibrary::scan(portrait,&trainerLibrary);
+      if (portraits.valid || trainerLibrary.count) break;
+    }
+    if (portraits.valid || trainerLibrary.count)
+      Serial.printf("Trainer portraits loaded: %u\n", portraits.valid?8:trainerLibrary.count);
+  }
   File f = openArt("/mons/thumbs.bin");
   if (!f) {
     Serial.println("sin thumbs.bin (galeria sin miniaturas)");

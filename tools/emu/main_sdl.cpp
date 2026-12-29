@@ -644,6 +644,13 @@ int main(int argc, char **argv) {
           }
         }
       }
+      else if (!strncmp(shot,"library-",8)) {
+        playerOpen=true; playerPage=0; render();
+        onTap(233,108);
+        if (!strcmp(shot,"library-next")) onSwipe(-1);
+        if (!strcmp(shot,"library-last")) onSwipe(1);
+        if (!strcmp(shot,"library-pick")) { onSwipe(-1); onTap(102,140); }
+      }
       else if (!strncmp(shot, "portrait-", 9)) {
         playerOpen = true; playerPage = 0;
         const int taps = atoi(shot + 9);

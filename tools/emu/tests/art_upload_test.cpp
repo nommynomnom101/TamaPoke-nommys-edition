@@ -90,6 +90,52 @@ int main() {
   artSerial.input="123456789";
   command(replace,"OK\n#\nDONE\n");
   assert(file("/mons/p809.bin")=="123456789");
+  command("ARTPUT mons/portraits.bin 9 CBF43926 NEW","ERR SIZE\n");
+  command("ARTPUT mons/../portraits.bin 668 CBF43926 NEW","ERR ARGUMENT\n");
+  command("ARTINFO portraits.bin.tp-new","ERR PATH\n");
+  sdReady=false; command("ARTINFO portraits.bin","ERR NO_SD\n"); sdReady=true;
+  auto crc=[](const std::string &s) {
+    char c[9]; snprintf(c,sizeof(c),"%08X",~crc32Step(~0u,(const uint8_t*)s.data(),s.size()));
+    return std::string(c);
+  };
+  auto send=[&](const std::string &data,std::string previous,const char *result,int cut=0) {
+    artSerial.input=data.substr(0,data.size()-cut);
+    command(("ARTPUT mons/portraits.bin "+std::to_string(data.size())+" "+crc(data)+" "+previous).c_str(),result);
+  };
+  std::string legacy(668,0);
+  memcpy(legacy.data(),"TPA1\x08\x10\x10\x03\x9f\x46\x1b\x5f",12);
+  for(int i=12;i<668;i+=82) legacy[i]='A';
+  send(legacy,"NEW","OK\n#\nDONE\n");
+  auto old=crc(legacy);
+  std::string ext(184,0);
+  memcpy(ext.data(),"TPA2",4); ext[4]=2; ext[6]=84; ext[8]=16;
+  ext[18]='X'; ext[102]='Y'; ext[100]=1;
+  auto seal=[&]() {
+    uint32_t c=~crc32Step(~0u,(const uint8_t*)ext.data()+16,ext.size()-16);
+    memcpy(ext.data()+12,&c,4);
+  };
+  const char *bad="OK\n#\nERR INCOMPLETE_OR_CRC\n";
+  seal(); auto good=ext;
+  for(int pos:{0,4,6,8,12,18,100,101}) {
+    ext=good; ext[pos]^=(pos==101?4:pos==18?'X':1);
+    if(pos>=16) seal();
+    send(ext,old,bad);
+    assert(file("/mons/portraits.bin")==legacy);
+  }
+  send(good,"NEW","ERR CHANGED\n");
+  send(good,old,"OK\nERR INCOMPLETE_OR_CRC\n",1);
+  SimSd::usedBytes=65536; send(good,old,"ERR NO_SPACE\n"); SimSd::usedBytes=0;
+  SimSd::shortWrite="/mons/portraits.bin.tp-new";
+  send(good,old,"OK\nERR INCOMPLETE_OR_CRC\n"); SimSd::shortWrite=nullptr;
+  SimSd::failRename="/mons/portraits.bin.tp-new";
+  send(good,old,"OK\n#\nERR COMMIT\n"); SimSd::failRename=nullptr;
+  assert(file("/mons/portraits.bin")==legacy);
+  rename(root/"mons"/"portraits.bin",root/"mons"/"portraits.bin.tp-old");
+  assert(openArt("/mons/portraits.bin"));
+  send(good,old,"OK\n#\nDONE\n");
+  assert(file("/mons/portraits.bin")==good);
+  assert(!exists(root/"mons"/"portraits.bin.tp-old") && !exists(root/"mons"/"portraits.bin.tp-new"));
+  assert(file("/mons/p809.bin")=="123456789");
   command("ARTEND","ARTEND OK\n");
   assert(!artSession && !sdBackupActive && sdDirty && sdArtDirty);
   assert(file("/collection/sentinel")=="kept");

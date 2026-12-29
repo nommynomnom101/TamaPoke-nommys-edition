@@ -1,3 +1,5 @@
+#include "portrait_pack.h"
+
 static uint32_t crc32Step(uint32_t crc,const uint8_t *data,size_t n) {
   while(n--){crc^=*data++;for(uint8_t b=0;b<8;b++)crc=(crc>>1)^((crc&1)?0xEDB88320UL:0);}
   return crc;
@@ -12,7 +14,7 @@ static bool fileCrc(File &f,uint32_t &size,uint32_t &crc) {
 
 // Included by sdmon.cpp. All public commands in this protocol operate on artwork only.
 static bool artFilename(const char *name) {
-  if (!strcmp(name, "thumbs.bin")) return true;
+  if (!strcmp(name, "portraits.bin") || !strcmp(name, "thumbs.bin")) return true;
   if (*name == 'p') ++name;
   if (*name == 's') ++name;
   if (strlen(name) != 7 || strcmp(name + 3, ".bin")) return false;
@@ -43,11 +45,27 @@ static File openArt(const String &path) {
   return SD_MMC.open((path + ".tp-old").c_str(), FILE_READ);
 }
 
+static bool validTrainerFile(File &file) {
+  if (!file || !file.seek(0)) return false;
+  if (file.size()!=668) return TrainerLibrary::scan(file,nullptr);
+  PortraitPack legacy;
+  legacy.read(file);
+  return legacy.valid;
+}
+
 static void artReceive(const String &path, uint32_t size, const char *expected, const char *previous) {
   if (sdBackupActive && !artSession) { Serial.println("ERR BACKUP_LOCKED"); return; }
   if (!size || size > 4UL * 1024 * 1024) { Serial.println("ERR SIZE"); return; }
+  const bool trainer = path == "/mons/portraits.bin";
+  if (trainer && (!expected || !previous || !TrainerLibrary::possible(size))) {
+    Serial.println("ERR SIZE"); return;
+  }
   const String old = path + ".tp-old", tmp = path + ".tp-new";
   if (artPresent(old)) {
+    if (trainer && artPresent(path)) {
+      File current = SD_MMC.open(path.c_str(),FILE_READ);
+      if (!validTrainerFile(current)) { Serial.println("ERR RECOVERY"); return; }
+    }
     bool ok = artPresent(path) ? artRemove(old) : artMove(old, path);
     if (!ok) { Serial.println("ERR RECOVERY"); return; }
   }
@@ -87,6 +105,7 @@ static void artReceive(const String &path, uint32_t size, const char *expected, 
   uint32_t bytes = 0, crc = 0;
   bool valid = !left && (!expected || received == strtoul(expected,nullptr,16)) &&
                verify && fileCrc(verify,bytes,crc) && bytes == size && crc == received;
+  if (trainer && valid) valid = validTrainerFile(verify);
   verify.close();
   if (!valid) { artRemove(tmp); Serial.println("ERR INCOMPLETE_OR_CRC"); return; }
   bool replaced = artPresent(path);
@@ -94,6 +113,10 @@ static void artReceive(const String &path, uint32_t size, const char *expected, 
   if (!artMove(tmp,path)) {
     if (replaced) artMove(old,path);
     Serial.println("ERR COMMIT"); return;
+  }
+  if (trainer) {
+    File installed = SD_MMC.open(path.c_str(),FILE_READ);
+    if (!validTrainerFile(installed)) { Serial.println("ERR RECOVERY"); return; }
   }
   if (replaced) artRemove(old);
   sdDirty=true;
@@ -165,6 +188,9 @@ static bool artCommand(const String &line) {
   if (*args=='/') ++args;
   if (strncmp(args,"mons/",5)) { Serial.println("ERR PATH"); return true; }
   int n=sscanf(args+5,"%31s %11s %9s %9s %c",file,sizeText,expected,previous,&extra);
+  if (!strcmp(file,"portraits.bin") && (legacyPut || strncmp(args,"mons/portraits.bin ",19))) {
+    Serial.println("ERR PATH"); return true;
+  }
   if (legacyPut && !artFilename(file) && !TAMAPOKE_AUTHORITY_GAMEPLAY) return false; // old tooling outside Hybrid
   if (n!=(legacyPut?2:4) || !artFilename(file) || strlen(sizeText)>7 ||
       strspn(sizeText,"0123456789")!=strlen(sizeText) ||

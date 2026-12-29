@@ -51,6 +51,26 @@ void (*emuBackupPoll)(uint32_t) = nullptr;
 void sdBackupPoll(uint32_t now) { if (emuBackupPoll) emuBackupPoll(now); }
 SdThumbs thumbs;
 PortraitPack portraits;
+TrainerLibrary trainerLibrary;
+struct HostTrainerFile {
+  FILE *fp=fopen((g_spriteDir+"/portraits.bin").c_str(),"rb");
+  ~HostTrainerFile() { if (fp) fclose(fp); }
+  operator bool() const { return fp!=nullptr; }
+  bool isDirectory() const { return false; }
+  size_t size() { long pos=ftell(fp); fseek(fp,0,SEEK_END); auto n=ftell(fp); seek(pos); return n; }
+  bool seek(size_t n) { return fseek(fp,n,SEEK_SET)==0; }
+  size_t read(uint8_t *b,size_t n) { return fread(b,1,n,fp); }
+};
+bool readTrainerRows(unsigned index,TrainerRecord *out,unsigned count) {
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (!g_externalSprites) {
+    File f=SD_MMC.open("/mons/portraits.bin",FILE_READ);
+    return trainerLibrary.fetch(f,index,out,count);
+  }
+#endif
+  HostTrainerFile f;
+  return trainerLibrary.fetch(f,index,out,count);
+}
 
 static uint8_t *slurp(const std::string &path, uint32_t *size) {
   FILE *f = fopen(path.c_str(), "rb");
@@ -111,10 +131,17 @@ bool SdThumbs::load() {
   clear();
   portraits.valid = false;
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  if (sdReady) portraits.read(SD_MMC.open("/mons/portraits.bin", FILE_READ));
+  trainerLibrary.count=0;
+  if (sdReady) {
+    File f=SD_MMC.open("/mons/portraits.bin", FILE_READ);
+    if (f && f.size()==668) portraits.read(f);
+    else TrainerLibrary::scan(f,&trainerLibrary);
+  }
   if (g_externalSprites)
 #endif
   {
+    HostTrainerFile pack;
+    TrainerLibrary::scan(pack,&trainerLibrary);
     FILE *f = fopen((g_spriteDir + "/portraits.bin").c_str(), "rb");
     if (f) {
       if (fread(portraits.bytes, 1, sizeof(portraits.bytes), f) == sizeof(portraits.bytes)

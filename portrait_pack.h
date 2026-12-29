@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "trainer_library.h"
 #include <string.h>
 
 // TPA1: magic, count, width, height, colors, LE CRC32(payload).
@@ -10,7 +11,7 @@ struct PortraitPack {
   uint8_t bytes[12 + 8 * stride] = {};
   bool valid = false;
 
-  template<class F> void read(F file) {
+  template<class F> void read(F &&file) {
     valid = false;
     if (file && !file.isDirectory() && file.size() == sizeof(bytes) &&
         file.read(bytes, sizeof(bytes)) == sizeof(bytes)) validate();

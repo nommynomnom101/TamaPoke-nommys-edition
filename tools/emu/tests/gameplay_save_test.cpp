@@ -1,5 +1,9 @@
 #include "gameplay_save.h"
 #include "portrait_pack.h"
+namespace TrainerPicker {
+  extern bool open,loaded,haveChoice,failed;
+  extern uint16_t chosen,start;
+}
 #include "boot_authority.h"
 #include "collection_migration.h"
 #include "pokemon_record_wire.h"
@@ -685,6 +689,46 @@ static void sketchGameplay() {
   }
   playerOpen = false;
   check(committed().player.avatar == originalAvatar, "Trainer Card saves all eight choices and wraps");
+
+  {
+    namespace pick = TrainerPicker;
+    const auto unchanged = nvs();
+    auto supply = [&](unsigned count, bool reverse) {
+      std::vector<uint8_t> b(16+84*count);
+      memcpy(b.data(),"TPA2",4); b[4]=count; b[5]=count>>8; b[6]=84; b[8]=16;
+      for (unsigned i=0;i<count;++i) {
+        auto row=b.data()+16+84*i;
+        unsigned id=reverse?count-1-i:i;
+        row[0]=id; row[1]=id>>8; row[2]='A';
+      }
+      uint32_t crc=~0u;
+      for (size_t i=16;i<b.size();++i) {
+        crc^=b[i]; for(int j=0;j<8;++j) crc=(crc>>1)^((crc&1)?0xedb88320u:0u);
+      }
+      crc=~crc; memcpy(b.data()+12,&crc,4);
+      std::ofstream out(fixture.card/"mons"/"portraits.bin",std::ios::binary);
+      out.write((const char*)b.data(),b.size()); out.close();
+      auto f=SD_MMC.open("/mons/portraits.bin",FILE_READ);
+      need(TrainerLibrary::scan(f,&trainerLibrary));
+      pick::loaded=false;
+      playerOpen=true; onTap(233,108); need(pick::open);
+    };
+    supply(256,false);
+    onTap(100,330); need(pick::start==176);
+    onTap(102,140); need(!pick::open && pick::chosen==176);
+    supply(1024,true);
+    need(pick::haveChoice && pick::chosen==176 && pick::start==840);
+    nvsFaults().failWrites.insert("trainer_id"); onTap(102,140);
+    need(pick::failed && pick::open && pick::chosen==176);
+    nvsFaults().reset(); onTap(233,382);
+    supply(8,false); need(!pick::haveChoice && pick::chosen==176);
+    onTap(233,382); supply(256,false);
+    need(pick::haveChoice && pick::chosen==176 && pick::start==176);
+    onTap(233,382); playerOpen=false; trainerLibrary.count=0;
+    pick::loaded=pick::haveChoice=false;
+    check(unchanged==nvs() && committed().player.avatar==originalAvatar,
+          "TPA2 tap, wrap, preference reload, reorder, removal, failed write and game save isolation");
+  }
 
   const auto preBattle = nvs();
   const auto id = pet.liveCollectionId;
