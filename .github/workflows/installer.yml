@@ -33,9 +33,12 @@ jobs:
         run: pwsh -File tools/build-esp32.ps1 -Mode Hybrid
       - name: Verify and package
         id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cp installer/package*.json build/
           npm ci --prefix build --ignore-scripts --no-audit --no-fund
+          gh release download v3.12-farm-rc.1-tide3 --pattern TamaPoke.ino.bin --output build/reviewed-standard.bin
           python3 installer/package.py
           python3 -m venv build/venv
           build/venv/bin/pip install playwright==1.56.0

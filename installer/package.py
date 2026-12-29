@@ -12,7 +12,7 @@ from pathlib import Path
 BUILD = Path("build/hybrid-rc-final-esp32")
 SITE = Path("build/site")
 SRC = Path("installer")
-VERSION = "3.12-community-rc.5"
+VERSION = "3.12-farm-rc.1-tide3"
 FQBN = "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB"
 # Reviewed limits. Take addresses and filenames from flash_args, reject drift.
 PROFILE = [
@@ -105,7 +105,7 @@ def verify():
             image(data)
         parts.append(dict(path=name, offset=offset, size=len(data), sha256=sha(data),
                           md5=hashlib.md5(data).hexdigest()))
-    check(re.findall(rb"3\.12-community[^\0]*", data) == [VERSION.encode()]
+    check(re.findall(rb"3\.12-farm[^\0]*", data) == [VERSION.encode()]
           and f'#define FW_VERSION "{VERSION}"' in Path("TamaPoke.ino").read_text("utf-8"),
           "Wrong in-game version")
     return parts, flags
@@ -165,6 +165,17 @@ def main():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     check(not subprocess.check_output(["git", "status", "--porcelain"]), "Dirty checkout")
     parts, flags = verify()
+    # CI also compiles from source. Serve the hardware-reviewed bytes even
+    # when the Linux compiler embeds different build metadata.
+    reviewed = Path("build/reviewed-standard.bin")
+    if reviewed.exists():
+        locked = json.loads((SRC / "standard.json").read_text())
+        check(locked["version"] == VERSION, "Stale release lock")
+        check(sha(reviewed.read_bytes()) == locked["sha256"], "Unreviewed release application")
+        shutil.copyfile(reviewed, BUILD / "TamaPoke.ino.bin")
+        parts, flags = verify()
+    check(parts[-1]["sha256"] == json.loads((SRC / "standard.json").read_text())["sha256"],
+          "Standard application differs from the reviewed device candidate")
     publish(revision, parts, flags)
 
 
