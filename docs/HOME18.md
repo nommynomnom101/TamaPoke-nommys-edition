@@ -1,6 +1,6 @@
 # Tide 4 • local Home review
 
-This candidate is based on released Tide 3 at 21b2b96754eb7144990ca88a9684aee4ce8affd3. The public installer and release lock still target Tide 3. Do not deploy or flash this review build.
+Standard release based on Tide 3. Physical hardware validation is pending.
 
 ## Trainer Card limitation
 
