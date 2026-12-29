@@ -3721,9 +3721,16 @@ void render() {
     char name[28];
     const char *base = pet.nick[0] ? pet.nick : d.name;
     snprintf(name, sizeof(name), T(S_NAME_FMT), pet.shiny ? "*" : "", base, pet.level());
-    drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
-    drawStreakBadge();
+    // Tall optional frames can extend into the title. Keep their anchor and
+    // paint the Home labels last, with a small opaque status backing.
+    const char *status = statusMsg();
     drawPet();
+    if (pmd.loaded || mon.loaded) {
+      const int half = (int)strlen(status) * 6 + 4;
+      gfx->fillRoundRect(CX-half, 87, 2*half, 21, 4, gNight ? UI_BG_NIGHT : UI_BG_DAY);
+    }
+    drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, status);
+    drawStreakBadge();
     drawBath();
     drawPoops();
     // panel inferior: base limpia para barras y botones sobre el paisaje

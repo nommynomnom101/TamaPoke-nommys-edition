@@ -260,7 +260,30 @@ static void freshAndEgg() {
         "TKPS retains egg lifecycle and selected generation");
 }
 
+extern uint8_t homeSceneId(int);
 static void mutationsAndBackup() {
+  {
+    Fixture sceneFixture;
+    legacy();
+    Game current;
+    need(current.boot());
+    Pet &active = current.pet;
+    active.speciesId = 333;
+    active.sleeping = active.frozen = false;
+    active.fullness = active.joy = active.energy = active.hygiene = 100;
+    active.ageMinutes = 45 * MINUTES_PER_LEVEL;
+    need(homeSceneId(active.speciesId)==0 && active.canEvolveNow());
+    active.evolve();
+    check(active.speciesId==334 && homeSceneId(active.speciesId)==14,
+          "Home updates Normal/Flying to Dragon/Flying after evolution");
+    const uint8_t expected[18] = {0,3,1,6,2,5,7,8,9,10,11,12,4,13,14,15,16,17};
+    for (int i=1; i<=DEX_COUNT; ++i) {
+      need(DEX_TBL[i].type1<18 && DEX_TBL[i].biome<6);
+      need(homeSceneId(i)==expected[DEX_TBL[i].type1]);
+    }
+    check(!homeSceneId(0) && !homeSceneId(-1) && !homeSceneId(DEX_COUNT+1),
+          "All primary types map independently of battle biomes with safe egg fallback");
+  }
   Fixture fixture;
   legacy();
   const auto scalars = nvs();
@@ -1075,6 +1098,8 @@ static void endingsAndActivation() {
   need(game.storage.activate(outgoing.id, OWNERSHIP_COLLECTION, true).committed());
   const auto swappedIn = partySnapshot(0);
   need(game.storage.activate(swappedIn.id, 0).committed());
+  check(game.pet.speciesId==swappedIn.dex && homeSceneId(game.pet.speciesId)==homeSceneId(swappedIn.dex),
+        "Home uses the newly activated Party identity");
   check(sameSnapshot(*committed().pokemon, swappedIn) && sameSnapshot(partySnapshot(0), outgoing),
         "ordinary active activation exchanges exact identities and care with the selected PARTY slot");
 }
