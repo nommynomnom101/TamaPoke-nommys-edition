@@ -626,8 +626,8 @@ bool playerOpen = false;
 // one page, and the page you are on IS the region -- no extra control needed,
 // and horizontal paging already works everywhere else.
 uint8_t playerPage = 0;
-#define PLAYER_PAGES (GYM_REGIONS + 1)
-#define playerBadgeRegion (playerPage % GYM_REGIONS)
+#define PLAYER_PAGES (GYM_REGIONS + 2)
+#define playerBadgeRegion (playerPage - 1)
 uint8_t gymPage = 0;
 #define GYM_ROWS 5
 #define GYM_ROW_Y(i) (110 + (i) * 50)
@@ -2370,7 +2370,7 @@ void onSwipeV(int dir) {
   // gesture on purpose -- the menu's SETTINGS row already opens it, and the
   // player card is the thing you reach for far more often.
   if (dir > 0) {
-    if (!confirmUntil && !feedMenuUntil) playerOpen = true;
+    if (!confirmUntil && !feedMenuUntil) { playerPage = 0; playerOpen = true; }
   } else if (!pet.isEgg() && !confirmUntil && !feedMenuUntil) {
     cardOpen = true;                // deslizar arriba: ficha
     cardPage = 0;
@@ -6089,45 +6089,54 @@ void battleTap(int16_t x, int16_t y) {
 }
 
 // ---------- player card (swipe down) ----------
-// Everything here is player-wide and outlives the creature: badges, the daily
-// streak, the Pokedex and the party. No player sprite yet -- the SD carries
-// PMD creature sprites only, so a trainer portrait needs new art.
-// Page 1: who you are -- avatar, badges, totals. Tap the avatar to cycle it;
-// the four sprites are hand-drawn (see species.h) because SpriteCollab has no
-// trainer art and ripped sprites would be unlicensed.
-static void renderPlayerBadges() {
-  // the player's name if they have set one, the generic title if not; either
-  // way tapping it opens the keyboard
-  const char *tn = pet.trainerName[0] ? pet.trainerName : T(S_TRAINER);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - (int)strlen(tn) * 9, 40);
-  gfx->print(tn);
+static void profileText(const char *label, int y, int size, uint16_t color) {
+  gfx->setTextColor(color);
+  gfx->setTextSize(size);
+  gfx->setCursor(CX - (int)strlen(label)*3*size, y);
+  gfx->print(label);
+}
 
-  // Pages 1 and 2 are the other regions' ladders: name them, and drop the
-  // avatar so the badges have the room. Only page 0 is "you".
-  if (playerBadgeRegion != 0) {
-    const char *rn = TRAINER_SETS[playerBadgeRegion].region;
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(2);
-    gfx->setCursor(CX - (int)strlen(rn) * 6, 120);
-    gfx->print(rn);
-  } else if (gShowAllAvatars) {          // emulator only: every avatar at once
-    for (uint8_t i = 0; i < AVATAR_COUNT; i++)
-      drawAvatar(i, 60 + (i % 4) * 88, 60 + (i / 4) * 60, 3);
-  } else {
-    drawAvatar(pet.avatar, CX - AVATAR_PX * 2, 72, 4);
-    // the sprite alone is not always obvious at 16x16, so it is named
-    const char *an = portraits.valid ? portraits.name(pet.avatar) : AVATARS[pet.avatar % AVATAR_COUNT].name;
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(1);
-    gfx->setCursor(CX - (int)strlen(an) * 3, 143);
-    gfx->print(an);
-    gfx->setTextColor(UI_TRACK);
-    gfx->setCursor(CX - (int)strlen(T(S_AVATAR_HINT)) * 3, 154);
-    gfx->print(T(S_AVATAR_HINT));
+static void profilePanel(int y, int h, int width) {
+  const int x = CX-width/2;
+  gfx->fillRoundRect(x,y,width,h,9,0x1950);
+  gfx->fillRoundRect(x+3,y+3,width-6,h-7,7,0x5DB7);
+  gfx->fillRoundRect(x+6,y+6,width-12,h-13,5,0xFFFE);
+}
+
+static void renderProfile() {
+  profileText("TRAINER PROFILE", 17, 1, 0x1950);
+  profileText(pet.trainerName[0] ? pet.trainerName : T(S_TRAINER), 39, 3, UI_INK);
+  if (gShowAllAvatars) {
+    for (uint8_t i=0; i<AVATAR_COUNT; ++i)
+      drawAvatar(i, 76+(i%4)*88, 110+(i/4)*78, 3);
+    return;
   }
+  profilePanel(67,76,92);
+  drawAvatar(pet.avatar, CX-AVATAR_PX*2, 72, 4);
+  profileText(portraits.valid ? portraits.name(pet.avatar) : AVATARS[pet.avatar%AVATAR_COUNT].name, 145, 1, UI_INK);
+  profileText(T(S_AVATAR_HINT), 157, 1, 0x1950);
+  profilePanel(171,100,360);
+  char line[44];
+  snprintf(line,sizeof(line),"DEX %u/%u   BADGES %u/%u",pet.registeredCount(),DEX_COUNT,pet.badgeCount(false),GYM_REGIONS*TRAINER_GYMS);
+  profileText(line,186,2,UI_INK);
+  snprintf(line,sizeof(line),"STREAK %u   BEST %u",pet.streak,pet.bestStreak);
+  profileText(line,214,2,0x1950);
+  snprintf(line,sizeof(line),"MEDALS %u   PARTY %u/6",pet.totalMedals,partyProfileCount());
+  profileText(line,241,2,UI_INK);
+  profilePanel(277,75,316);
+  profileText("FAVORITE POKEMON",289,2,0x1950);
+  profileText("No favorite yet",311,2,UI_INK);
+  profileText("Interaction time unavailable",333,1,0x1950);
+}
 
+static void renderPlayerBadges() {
+  profileText("GYM BADGES",43,3,0x1950);
+  profileText(TRAINER_SETS[playerBadgeRegion].region,84,3,UI_INK);
+  char summary[40];
+  snprintf(summary,sizeof(summary),"%u/%u EARNED   HARD %u",pet.badgeCountIn(playerBadgeRegion,false),
+           TRAINER_GYMS,pet.badgeCountIn(playerBadgeRegion,true));
+  profileText(summary,126,2,0x1950);
+  profilePanel(153,134,306);
   // The real badges, 2x4. Unearned ones draw as a faint outline so the shape
   // of what is missing is still visible.
   for (int i = 0; i < TRAINER_GYMS; i++) {
@@ -6160,22 +6169,12 @@ static void renderPlayerBadges() {
         gfx->fillRect(bx - BADGE_PX / 2 + c, by - BADGE_PX / 2 + r, 1, 1, a->pal[v]);
       }
   }
-  char l[32];
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  snprintf(l, sizeof(l), T(S_STREAK_FMT), pet.streak, pet.bestStreak);
-  gfx->setCursor(CX - (int)strlen(l) * 6, 286);
-  gfx->print(l);
-  snprintf(l, sizeof(l), T(S_POKEDEX_FMT), pet.registeredCount(), DEX_COUNT);
-  gfx->setCursor(CX - (int)strlen(l) * 6, 312);
-  gfx->print(l);
-  snprintf(l, sizeof(l), T(S_PARTY_FMT), partyProfileCount());
-  gfx->setCursor(CX - (int)strlen(l) * 6, 338);
-  gfx->print(l);
+  profileText("Gold ring = hard win",297,2,UI_INK);
+  snprintf(summary,sizeof(summary),"REGION %u / %u",playerPage,GYM_REGIONS);
+  profileText(summary,329,2,0x1950);
 }
 
-// Page 2: the medals. They used to sit on the creature's card; they belong with
-// the player, since totalMedals accumulates across every pet you raise.
+// Final page retains the complete medal ledger.
 static void renderPlayerMedals() {
   int got = 0;
   for (int i = 0; i < MED_COUNT; i++)
@@ -6211,7 +6210,8 @@ static void renderPlayerMedals() {
 void renderPlayer() {
   gfx->fillScreen(RGB565_BLACK);
   gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
-  if (playerPage < GYM_REGIONS) renderPlayerBadges();
+  if (!playerPage) renderProfile();
+  else if (playerPage <= GYM_REGIONS) renderPlayerBadges();
   else renderPlayerMedals();
 
   for (uint8_t i = 0; i < PLAYER_PAGES; i++) {
@@ -6219,7 +6219,7 @@ void renderPlayer() {
     if (i == playerPage) gfx->fillCircle(dx, 366, 5, UI_INK);
     else gfx->drawCircle(dx, 366, 4, UI_INK);
   }
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(0x1950);
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(T(S_BACK)) * 6, 392);
   gfx->print(T(S_BACK));

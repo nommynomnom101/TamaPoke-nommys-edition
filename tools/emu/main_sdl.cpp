@@ -683,8 +683,15 @@ int main(int argc, char **argv) {
         startWildBattle(25, 9);
         battleTap(130, 345); battleTap(325, 397);
       }
+      else if (!strncmp(shot, "profile-", 8)) {
+        playerOpen=true; playerPage=0;
+        for (uint8_t i=0;i<5;++i) pet.winBadge(0,i,false);
+        pet.winBadge(0,0,true);
+        for (int i=0;i<atoi(shot+8);++i) onSwipe(-1);
+        if (!playerOpen || playerPage!=atoi(shot+8)) return 1;
+      }
       else if (!strcmp(shot, "trial-art")) {
-        playerOpen = true; playerPage = 6;
+        playerOpen = true; playerPage = 7;
         for (uint8_t i=0; i<TRAINER_GYMS; ++i) pet.winBadge(6,i,false);
       }
       else if (!strcmp(shot, "ladder")) { onSwipe(1); onTap(233, 138); }

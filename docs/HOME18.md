@@ -2,6 +2,10 @@
 
 This candidate is based on released Tide 3 at 21b2b96754eb7144990ca88a9684aee4ce8affd3. The public installer and release lock still target Tide 3. Do not deploy or flash this review build.
 
+## Trainer Card limitation
+
+**Favorite interaction-time tracking is not implemented.** No interaction history exists in the current individual records. Unattended time, age and battle experience are not used as proxies. The profile reports this as unavailable. Existing identity, portrait selection, registered species, badges, medals, streaks and Party counts use the current saved values. Swipe left for Kanto and the six remaining regional badge pages, then the medal ledger. No save migration.
+
 ## Home
 
 Every Home render looks up the live species primary type. Eggs, invalid IDs and unknown types select Meadow. Sleep and hours before 06:00 or from 20:00 still select night. No extra save field or override is needed. The original biome on each species remains authoritative for battle and the minigame. The six existing Home maps remain unchanged.
