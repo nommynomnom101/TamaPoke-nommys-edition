@@ -1,5 +1,6 @@
 """Browser tests exercise production code with a gameplay serial peer and synthetic card."""
 import argparse
+import os, struct, zlib
 import functools
 import hashlib
 import http.server
@@ -46,10 +47,10 @@ class Game {
       this.line("ARTDATA "+t.length+" "+crc(t));this.rx.enqueue(t);return this.line("DONE");
     }
     const [,name,size,sum,old]=cmd.split(" ");
-    if(cmd.startsWith("ARTINFO ") && /^(p?s?\d{3}|thumbs)\.bin$/.test(name)){
+    if(cmd.startsWith("ARTINFO ") && /^(p?s?\d{3}|thumbs|portraits)\.bin$/.test(name)){
       const d=files.get(name);return this.line(d?"ARTFILE "+d.length+" "+crc(d):"MISSING");
     }
-    if(cmd.startsWith("ARTPUT ") && /^mons\/(p?s?\d{3}|thumbs)\.bin$/.test(name)){
+    if(cmd.startsWith("ARTPUT ") && /^mons\/(p?s?\d{3}|thumbs|portraits)\.bin$/.test(name)){
       const file=name.slice(5), prior=files.get(file);
       if((prior?crc(prior):"NEW")!==old)throw Error("Stale replacement");
       this.pending={name:file,size:+size,crc:sum,data:new Uint8Array(+size),at:0};return this.line("OK");
@@ -70,7 +71,7 @@ def suite(browser, url, local):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     raw = "**/sprite/**/*-Anim.png"
-    checkout = Path("build/collab")
+    checkout = Path(os.environ.get("TAMA_SPRITE_CACHE","build/collab"))
     if local and checkout.is_dir():
         def cached(route):
             relative = route.request.url.split("/sprite/", 1)[1]
@@ -143,6 +144,44 @@ def suite(browser, url, local):
     expect(status).to_contain_text("Verified 1 uploaded")
     assert page.evaluate("""()=>{const d=files.get('thumbs.bin'),v=new DataView(d.buffer);
       return Array.from({length:809},(_,i)=>v.getUint32(6+4*i,true)).filter(Boolean).length;}""")==4
+    mode=page.locator("#art-mode")
+    mode.select_option("portraits")
+    expect(page.locator("#clean")).to_be_disabled()
+    pack=page.locator("#portrait-pack")
+    summary=page.locator("#portrait-summary")
+    def supply(data):
+        pack.set_input_files(dict(name="portraits.bin",mimeType="application/octet-stream",buffer=data))
+    def extended(ids):
+        rows=b"".join(struct.pack("<H",i)+b"A"+bytes(81) for i in ids)
+        return struct.pack("<4sHHII",b"TPA2",len(ids),84,16,zlib.crc32(rows))+rows
+    for bad in (extended([1,1]),extended([1024]),extended(range(1025)),extended([1])[:-1],extended([1])[:-1]+b"x"):
+        supply(bad)
+        expect(pack).to_have_value("")
+        expect(send).to_be_disabled()
+    rows=(b"A"+bytes(81))*8
+    legacy=struct.pack("<4s4BI",b"TPA1",8,16,16,3,zlib.crc32(rows))+rows
+    supply(legacy)
+    expect(summary).to_contain_text("8 portraits")
+    page.evaluate("commands.length=0")
+    send.click()
+    expect(status).to_contain_text("8 portraits uploaded and verified")
+    page.locator("#art-check").click()
+    expect(status).to_contain_text("8 portraits matching")
+    supply(extended(range(1024)))
+    expect(summary).to_contain_text("1024 portraits")
+    send.click()
+    expect(status).to_contain_text("different portrait library")
+    assert page.evaluate("files.get('portraits.bin').length")==668
+    connect.click()
+    page.locator("#portrait-replace").check()
+    send.click()
+    expect(status).to_contain_text("1024 portraits uploaded and verified")
+    assert page.evaluate("files.get('portraits.bin').length")==86032
+    assert page.evaluate("commands.every(c=>/^(ARTHELLO|ARTBEGIN|ARTEND|ARTINFO portraits[.]bin|ARTPUT mons[/]portraits[.]bin .*)$/.test(c))")
+    mode.select_option("both")
+    send.click()
+    expect(status).to_contain_text("1024 portraits matching. Verified 0 uploaded and 1 already present")
+    print("PASS portrait-only, malformed input, replacement consent, TPA1, TPA2 maximum, combined artwork")
     connect.click()
     expect(page.locator("#install")).to_be_enabled()
     assert not errors, errors

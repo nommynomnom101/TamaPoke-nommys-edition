@@ -2,15 +2,14 @@
 
 [**Open the Hybrid web installer**](https://nommynomnom101.github.io/TamaPoke-nommys-edition/)
 
-**[Tide 4 release notes](docs/HOME18.md)** · Check the version on the installer before connecting. Earlier community firmware cannot read Farm saves.
-Use desktop Chrome or Edge. Both choices can destroy Pokémon and player progress.
-The browser has no verified save-preserving update. See the [local recovery tools](tools/recovery/README.md) for the controlled application-only update procedure. [How it works and what was tested](docs/WEB-INSTALLER.md)
+**[Tide 5 release notes](docs/TIDE5.md)** · Check the version on the installer before connecting. Earlier community firmware cannot read Farm saves.
+Use desktop Chrome or Edge. Update Firmware checks for a recognized Standard app0 installation. Clean Installation permanently wipes internal flash. Back up both stores first. See the [local recovery tools](tools/recovery/README.md) for the controlled application-only update procedure. [How it works and what was tested](docs/WEB-INSTALLER.md)
 
 ## About
 
 Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles, take it exploring, and build a Collection that survives a reboot. This free, unofficial modification builds on Quique Tortosa’s TamaPoke, Dylan Dao’s expanded gameplay fork, and selected features from Squithy’s TamaPokeLAN. [Credits](CREDITS.md)
 
-**Source version `3.12-farm-rc.1-tide4`. Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** Physical board and upgrade acceptance are pending.
+**Source version `3.12-farm-rc.1-tide5`. Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** Physical board and upgrade acceptance are pending.
 
 ![The gameplay screen rendered by the emulator using built-in fallback art](docs/screens/gameplay.png)
 
@@ -43,8 +42,8 @@ Regional progression and Explore work with an empty sprite folder. Explore selec
 ## Installation
 
 1. Check the hardware above. Back up the complete flash and SD card together before replacing an existing game. Prepare a writable FAT32 microSD.
-2. Open the [installer](https://nommynomnom101.github.io/TamaPoke-nommys-edition/), connect with a USB-C data cable, click **Install TamaPoke nommys edition** and select the board's port.
-3. Review the risks. The default rewrites four firmware regions including the partition table and OTA boot selection. Optional full erase requires typing **ERASE** and confirming. It permanently wipes internal flash and may break ownership of the SD Collection.
+2. Open the [installer](https://nommynomnom101.github.io/TamaPoke-nommys-edition/), connect with a USB-C data cable, choose **Update Firmware** for compatible Standard games or **Clean Installation** for an intentional wipe and select the board's port.
+3. Review the risks. Update writes only the application sectors. Clean installation requires typing **ERASE** and confirming. It permanently wipes internal flash and may break ownership of the SD Collection.
 4. Wait for verification. Power off, insert the card and restart without holding BOOT. [Troubleshooting and backup guidance](docs/INSTALLATION.md)
 
 Developers can compile locally using the [Hybrid build guide](docs/BUILDING.md). The browser installer requires no local development tools.

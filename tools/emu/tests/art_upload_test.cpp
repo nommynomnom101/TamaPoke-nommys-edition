@@ -136,6 +136,21 @@ int main() {
   assert(file("/mons/portraits.bin")==good);
   assert(!exists(root/"mons"/"portraits.bin.tp-old") && !exists(root/"mons"/"portraits.bin.tp-new"));
   assert(file("/mons/p809.bin")=="123456789");
+  // Simulate loss of power between the second rename and deleting the old copy.
+  { std::ofstream backup(root/"mons"/"portraits.bin.tp-old",std::ios::binary); backup<<legacy; }
+  auto saved=crc(good);
+  SimSd::shortRead="/mons/portraits.bin";
+  send(legacy,saved,"ERR RECOVERY\n");
+  assert(file("/mons/portraits.bin.tp-old")==legacy);
+  SimSd::shortRead=nullptr;
+  send(legacy,saved,"OK\n#\nDONE\n");
+  assert(file("/mons/portraits.bin")==legacy);
+  assert(!exists(root/"mons"/"portraits.bin.tp-old"));
+  command("ARTPUT mons/portraits.bin 86116 CBF43926 NEW","ERR SIZE\n");
+  command("ARTPUT mons/portraits.bin 16 CBF43926 NEW","ERR SIZE\n");
+  command("ARTPUT mons/portraits.bin.tp-new 668 CBF43926 NEW","ERR ARGUMENT\n");
+  command("ARTPUT mons//portraits.bin 668 CBF43926 NEW","ERR ARGUMENT\n");
+  command("ARTPUT mons/Portraits.bin 668 CBF43926 NEW","ERR ARGUMENT\n");
   command("ARTEND","ARTEND OK\n");
   assert(!artSession && !sdBackupActive && sdDirty && sdArtDirty);
   assert(file("/collection/sentinel")=="kept");

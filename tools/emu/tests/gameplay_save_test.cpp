@@ -717,6 +717,17 @@ static void sketchGameplay() {
     onTap(100,330); need(pick::start==176);
     onTap(102,140); need(!pick::open && pick::chosen==176);
     supply(1024,true);
+    {
+      TrainerRecord records[8];
+      const auto before = SimSd::bytesRequested;
+      need(readTrainerRows(1016,records,8));
+      need(SimSd::bytesRequested-before==688);
+      need(readTrainerRows(1023,records,1));
+      need(SimSd::bytesRequested-before==788);
+      need(!readTrainerRows(1017,records,8) && !readTrainerRows(0,records,9));
+      need(SimSd::bytesRequested-before==788);
+      check(true,"TPA2 last page 688 bytes, one record 100, out-of-range reads rejected");
+    }
     need(pick::haveChoice && pick::chosen==176 && pick::start==840);
     nvsFaults().failWrites.insert("trainer_id"); onTap(102,140);
     need(pick::failed && pick::open && pick::chosen==176);

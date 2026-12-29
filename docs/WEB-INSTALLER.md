@@ -1,20 +1,12 @@
 # Hybrid browser installer
 
-For [Tide 3](TIDE3.md), Pages first validates a fresh source build. It then checks the matching Standard release application against the SHA-256 in `installer/standard.json` and validates the four final images again. Only the pinned application may be served. Keep a verified paired backup. Farm saves cannot be opened by RC5.
+For [Tide 5](TIDE5.md), Pages first validates a fresh source build. It then checks the matching Standard release application against the SHA-256 in `installer/standard.json` and validates the four final images again. Only the pinned application may be served. Keep a verified paired backup. Farm saves cannot be opened by RC5.
 
 [Install from GitHub Pages](https://nommynomnom101.github.io/TamaPoke-nommys-edition/) · [Setup and troubleshooting](INSTALLATION.md)
 
-Public flashing is enabled. **Physical flashing, boot and save migration remain unverified.**
-The default rewrites four regions. The optional erase permanently wipes internal
-flash first. Either choice may destroy progress or invalidate SD ownership. The browser has no verified application-only update path. Before connecting, back up flash and the whole card
-as a pair. A factory demo or existing game does not prevent installation.
+Back up internal flash and the complete matching SD card together. Physical browser validation remains pending. The browser cannot verify the card, save contents or backup. Use the [local recovery tools](../tools/recovery/README.md) for a controlled procedure with paired backups.
 
-For existing games, the [local recovery tools](../tools/recovery/README.md) verify a paired
-backup, the exact installed source image, partition table, bootloader and OTA selection.
-They require a compatible build profile and a disposable-copy validation before use.
-Browser Web Serial has no authoritative paired SD snapshot or verified source application
-admission, so the browser retains the explicitly confirmed layout-install and clean-install
-paths.
+**Update Firmware** verifies known Standard application bytes, bootloader, partition table and the complete app0 OTA initializer before writing only app0. Unknown firmware, other editions and other OTA states stop without writes. A damaged update may prevent boot and require local recovery. **Clean Installation** requires separate confirmation and erases all internal flash. A surviving SD card cannot restore an erased device identity.
 
 ## Build and browser safety
 
@@ -33,9 +25,7 @@ Rebuilds of the same source can differ.
 | OTA metadata | 0xe000 | Initializes boot selection |
 | Application | 0x10000 | Writes the complete Hybrid game into app0 |
 
-Writes erase the affected sectors (rounded to 4 KiB). In this specific layout,
-without full erase they skip NVS at 0x9000–0xdfff, app1, FFat and coredump.
-Previous layouts can differ. The game can change storage once it starts.
+Only clean installation writes the first three images. Update erases 4 KiB sectors covering the application only. It skips NVS at 0x9000–0xdfff, app1, FFat and coredump. The game can change storage once it starts.
 Neither browser operation accesses the microSD.
 
 The build bundles npm-locked [ESP Web Tools](https://esphome.github.io/esp-web-tools/)
@@ -53,11 +43,10 @@ verify the board marking, wiring, PSRAM or card.
 The HTML pins the script by subresource integrity and both JSON files by
 SHA-256. The installer validates the revision and all four downloaded buffers
 before erasing or writing. The manifest requests an erase prompt and disables
-Improv. Our dialog always starts without full erase. Full erase additionally
+Improv. The page uses separate buttons. Full erase
 requires typing ERASE and confirming. Only this path calls eraseFlash.
 Both use writeFlash with eraseAll false, unchanged headers and separate images.
-The dialog reports completion only after the stub checks MD5 for all four
-ranges. MD5 is the device readback protocol. It does not verify successful
+The dialog checks stub MD5 for each written range, then reads and compares all application sectors including erased padding. It does not verify successful
 boot or gameplay. Reconnects require fresh consent.
 
 ## Automated tests
@@ -67,7 +56,7 @@ installer workflow runs Chrome before deployment, checks HTTPS file hashes
 after deployment and repeats browser tests against Pages on Windows Chrome
 and Edge. The browser tests substitute Web Serial streams only in the test
 process. A protocol peer handles ROM sync, security info, RAM upload, JEDEC
-ID, chip erase, compressed writes and MD5. Tests compare the resulting
+ID, chip erase, compressed writes, framed flash reads with acknowledgements, and MD5. Tests compare the resulting
 synthetic flash, including gaps, with the expected bytes and inject failures.
 No device or real saves are used. Mobile and in-app browsers are unsupported.
 
@@ -79,8 +68,7 @@ Add `--live` to test Pages or `--channel msedge` to test Edge.
 ## Outstanding hardware checks
 
 Use expendable exact-model boards and disposable writable FAT32 cards.
-Record the revision, hashes, browser and board markings. Test factory
-overwrite and optional erase separately. Verify flash readback and unaffected
+Record the revision, hashes, browser and board markings. Test application-only update and clean installation separately. Verify flash readback and unaffected
 sectors against a baseline. Check cold boot, version, touch, RTC, capture and
 Collection transfers without sprites. Verify persistence and that missing
 storage blocks capture without ball debit. Save-preservation claims require

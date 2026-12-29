@@ -2,10 +2,32 @@ import { zipSync, strToU8 } from "fflate";
 import { GamePort } from "./sprite-serial.mjs";
 import { convert, filename, validate, readThumbs, packThumbs, crc32, download, speciesFile, requireArt as check } from "./sprite-format.mjs";
 
+import {validatePortraits} from "./portraits.mjs";
 const el=id=>document.getElementById(id), flash=el("install");
 const say=t=>el("art-status").textContent=t;
 let index, game, busy=false, ownsPort=false;
-let local=[];
+let local=[], pack=null;
+const pokemon=()=>el("art-mode").value!=="portraits";
+const portraits=()=>el("art-mode").value!=="pokemon";
+el("art-mode").onchange=()=>{
+  el("portrait-fields").hidden=!portraits();
+  el("pokemon-fields").hidden=el("sprite-options").hidden=!pokemon();
+  el("portrait-replace").checked=false;
+  progress("",0,1); buttons();
+};
+el("portrait-pack").onchange=async e=>{
+  const file=e.target.files[0];
+  pack=null; el("portrait-replace").checked=false;
+  busy=true; buttons();
+  try {
+    check(file && file.size<=86032,"Choose a portrait library up to 86,032 bytes.");
+    const data=new Uint8Array(await file.arrayBuffer());
+    const count=validatePortraits(data);
+    pack={data,crc:crc32(data),count};
+    el("portrait-summary").textContent=count+" portraits · "+data.length+" bytes · CRC32 "+pack.crc;
+  } catch(err) { e.target.value=""; el("portrait-summary").textContent=err.message; }
+  finally { busy=false; buttons(); }
+};
 const supported=!!navigator.serial?.requestPort && isSecureContext && !/Android|TikTok/i.test(navigator.userAgent);
 const mib=n=>(n/1048576).toFixed(2)+" MiB";
 const json=b=>JSON.parse(new TextDecoder().decode(b));
@@ -13,11 +35,13 @@ const scope=()=>index.regions.filter(r=>el("region").value==="all" || r.region==
 function buttons(){
   el("art-connect").disabled=!supported || busy || (!ownsPort && flash.disabled);
   el("art-connect").textContent=game?"Disconnect TamaPoke":"Connect TamaPoke";
-  el("art-send").disabled=!game || busy || !index;
+  el("art-send").disabled=!game || busy || (pokemon() && !index) || (portraits() && !pack);
+  el("clean").disabled=flash.disabled;
+  for(const id of ["art-mode","portrait-pack","portrait-replace"])el(id).disabled=busy;
   const empty=local.length && index && !local.some(f=>scope().some(g=>f.dex>=g.lo && f.dex<=g.hi));
-  el("art-send").disabled ||= !!empty;
+  el("art-send").disabled ||= pokemon() && !!empty;
   el("art-check").disabled=el("art-send").disabled;
-  el("art-download").disabled=busy || !index || !!empty || el("region").value==="all";
+  el("art-download").disabled=busy || !pokemon() || !index || !!empty || el("region").value==="all";
   el("region").disabled=el("local-art").disabled=busy;
 }
 new MutationObserver(buttons).observe(flash,{attributes:true,attributeFilter:["disabled"]});
@@ -27,7 +51,7 @@ function progress(name,qty,max){
 }
 async function drop(){
   if(game)await game.close();
-  game=null;if(ownsPort)flash.disabled=false;ownsPort=false;buttons();
+  game=null;el("portrait-replace").checked=false;if(ownsPort)flash.disabled=false;ownsPort=false;buttons();
 }
 el("art-connect").onclick=async()=>{
   if(game){await drop();say("Disconnected.");return;}
@@ -36,7 +60,7 @@ el("art-connect").onclick=async()=>{
   try{
     const port=await navigator.serial.requestPort();
     game=new GamePort(port);say("Looking for TamaPoke in gameplay mode…");await game.open();
-    say("Connected to the game. Choose a region, then install.");
+    say("Connected to the game. Choose artwork, then install.");
   }catch(e){await drop();say(e.name==="NotFoundError"?"No port selected. Connect a USB data cable and try again.":e.message);}
   finally{busy=false;buttons();}
 };
@@ -46,6 +70,7 @@ async function records(region){
   return rows.map(r=>({...r,name:filename(r),get:()=>convert(r,index.revision)}));
 }
 function refresh(){
+  if(!index)return;
   const r=scope();
   const picked=local.filter(f=>r.some(g=>f.dex>=g.lo && f.dex<=g.hi));
   const normals=local.length?new Set(picked.filter(f=>!f.shiny).map(f=>f.dex)).size:r.reduce((n,g)=>n+g.normal,0);
@@ -107,12 +132,31 @@ function saveZip(region,files,credits){
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tamapoke-"+region.toLowerCase()+".zip";a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
+async function portraitAction(write){
+  if(!portraits())return "";
+  check(pack,"Choose a valid local library first.");
+  const name="portraits.bin";
+  const old=await game.info(name);
+  const match=old?.size===pack.data.length && old.crc===pack.crc;
+  let result=match?"matching":old?"different":"missing";
+  if(write && !match){
+    check(!old || el("portrait-replace").checked,"A different portrait library exists. Back it up before allowing replacement.");
+    let sent=0;
+    await game.put(name,pack.data,pack.crc,old,n=>{
+      sent+=n;progress("Trainer portraits · "+sent+" / "+pack.data.length+" bytes",sent,pack.data.length);
+    });
+    result="uploaded and verified";
+  }
+  return pack.count+" portraits "+result+". ";
+}
 async function run(manual){
-  if(busy || !index || (!manual && !game))return;
+  if(busy || (pokemon() && !index) || (!manual && !game))return;
   busy=true;buttons();let session=false,written=0,matched=0;
   try{
     if(!manual){await game.ask("ARTBEGIN",/^ARTBEGIN OK$/);session=true;}
-    const groups=scope();
+    const receipt=manual?"":await portraitAction(true);
+    if(!manual)el("portrait-replace").checked=false;
+    const groups=pokemon()?scope():[];
     check(!manual || groups.length===1,"Choose one region for a manual ZIP download.");
     for(const region of groups){
       const rows=await records(region), prefix=region.region+" · ";
@@ -153,7 +197,7 @@ async function run(manual){
     }
     if(session){await game.ask("ARTEND",/^ARTEND OK$/);session=false;}
     say(manual?"ZIP ready. Merge the mons folder on your card. Keep an existing thumbs.bin if it covers other regions.":
-      "Verified "+written+" uploaded and "+matched+" already present sprite files. Disconnect and restart the game to reload thumbnails.");
+      receipt+(pokemon()?"Verified "+written+" uploaded and "+matched+" already present sprite files. ":"")+"Disconnect and restart the game to reload artwork.");
   }catch(e){
     // A timeout may leave the device waiting for payload. Don't send text into it.
     if(session||(!manual && game))await drop();
@@ -161,14 +205,15 @@ async function run(manual){
   }finally{busy=false;buttons();}
 }
 async function inspectCard(){
-  if(!game || busy || !index)return;
+  if(!game || busy || (pokemon() && !index))return;
   busy=true;buttons();
   let matched=0, missing=0, different=0, icons=0;
   try{
     await game.ask("ARTBEGIN",/^ARTBEGIN OK$/);
-    const existing=await game.thumbs();
+    const receipt=await portraitAction(false);
+    const existing=pokemon()?await game.thumbs():null;
     const thumbs=existing?readThumbs(existing.data):new Map();
-    for(const region of scope()){
+    for(const region of (pokemon()?scope():[])){
       const rows=await records(region);
       let n=0;
       for(const row of rows){
@@ -181,7 +226,7 @@ async function inspectCard(){
       }
     }
     await game.ask("ARTEND",/^ARTEND OK$/);
-    say("Card check: "+matched+" matching, "+missing+" missing, "+different+" different. "+icons+" normal thumbnails present.");
+    say("Card check: "+receipt+(pokemon()?matched+" matching, "+missing+" missing, "+different+" different. "+icons+" normal thumbnails present.":""));
   }catch(e){await drop();say("Card check stopped. "+e.message);}
   finally{busy=false;buttons();}
 }

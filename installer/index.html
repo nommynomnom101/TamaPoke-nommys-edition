@@ -13,13 +13,13 @@
 <body>
 <header>
   <b><img src="egg.svg" alt=""> TamaPoke</b>
-  <nav><a href="#sprites">Sprites</a><a href="#setup">Setup guide</a><a href="#release">Release notes</a>
+  <nav><a href="#sprites">Artwork</a><a href="#setup">Setup guide</a><a href="#release">Release notes</a>
   <a href="https://github.com/nommynomnom101/TamaPoke-nommys-edition">GitHub ↗</a></nav>
 </header>
 <main>
   <section class="hero">
     <div>
-      <div class="label">Hybrid firmware <span> / </span> Web installer</div>
+      <div class="label">Standard firmware <span> / </span> Web installer</div>
       <h1>TamaPoke <em>nommys edition</em></h1>
       <div class="version">@VERSION@ <span>·</span> <a href="https://github.com/nommynomnom101/TamaPoke-nommys-edition/commit/@SHA@">@SHORT@ ↗</a></div>
     </div>
@@ -28,37 +28,49 @@
       <i>✦</i><i>✦</i><i>+</i>
     </div>
   </section>
-  <aside><strong>Either option can destroy your Pokémon and progress.</strong>
-    This development release needs physical validation. Browser installation rewrites boot metadata. For existing saves, use the repository’s paired-backup and application-only recovery tools with a compatible source image.
+  <aside><strong>Back up your device before flashing.</strong>
+    This browser workflow still needs physical validation. Keep a verified internal flash backup and its matching microSD copy together.
     <a href="#backup">Back up both stores.</a></aside>
   <section class="install">
-    <div class="label">Step 1 · Firmware</div>
+    <div class="label">Firmware · Standard</div>
     <h2>Connect your TamaPoke</h2>
     <p>Use desktop Chrome or Edge and a USB-C data cable. Check for the
       <strong>Waveshare ESP32-S3-Touch-AMOLED-1.75</strong> with a 466 × 466 display,
-      16 MB flash and 8 MB OPI PSRAM. Hybrid needs a <strong>writable FAT32 microSD</strong>.</p>
+      16 MB flash and 8 MB OPI PSRAM. The game needs a <strong>writable FAT32 microSD</strong>.</p>
     <button id="install" disabled data-version="@VERSION@" data-revision="@SHA@"
-      data-build="@BUILD@" data-manifest="@MANIFEST@">Install TamaPoke nommys edition</button>
+      data-build="@BUILD@" data-manifest="@MANIFEST@">Update Firmware — Keep Existing Progress</button>
     <p id="serial" role="status">This browser cannot connect to your TamaPoke. Open this page in a supported Chrome or Edge browser on your computer.</p>
     <noscript>Enable JavaScript to use the installer.</noscript>
-    <div class="choices">
-      <div><b>Without full erase · default</b><br>Overwrites four firmware regions, including the partition table and OTA boot selection. Existing saves may become inaccessible.</div>
-      <div><b>Full erase · optional</b><br>Permanently wipes all internal flash before installation. The browser leaves the card alone, but its Collection may lose its link to the player.</div>
-    </div>
+    <p><strong>Recommended for compatible Standard games.</strong> Checks the chip, 16 MB flash, bootloader, partitions, app0 selection and exact Tide 3, 4 or current Standard application. Writes only application sectors, preserving NVS and the card. Unknown versions and Personal are blocked. A failed update may prevent boot.</p>
+    <details><summary>Clean Installation — Erase and Install</summary>
+      <p>For a new device or intentional reset only. Permanently erases all internal flash, including progress, settings and player identity, then installs four images. The card is never formatted. Keeping it alone cannot guarantee recovery.</p>
+      <button id="clean" disabled>Clean Installation — Erase and Install</button>
+    </details>
   </section>
 
   <section class="install" id="sprites" data-catalog="@CATALOG@">
-    <div class="label">Step 2 · Optional artwork</div>
-    <h2>Install Pokémon sprites</h2>
+    <div class="label">Optional · Independent of flashing</div>
+    <h2>Artwork Installer</h2>
     <p>Start the game with a writable FAT32 microSD card. Plug in the USB data cable, click Connect and select the game’s port. Leave BOOT released. You can return to add another region at any time.</p>
     <button id="art-connect" disabled>Connect TamaPoke</button>
     <p id="art-status" role="status">Loading the artwork catalog…</p>
+    <label for="art-mode"><b>Artwork to install or check</b></label>
+    <select id="art-mode"><option value="pokemon">Pokémon only</option><option value="portraits">Trainer portraits only</option><option value="both">Both</option></select>
+    <div id="portrait-fields" hidden>
+      <p>Choose a local TPA1 or TPA2 library you have permission to use. Your file stays local. <a href="https://github.com/nommynomnom101/TamaPoke-nommys-edition/blob/@SHA@/docs/TIDE5.md">Build your own library</a>. Requires Tide 5 or compatible firmware. No historical artwork is supplied.</p>
+      <label>Portrait library <input id="portrait-pack" type="file" accept=".bin"></label>
+      <p id="portrait-summary" role="status"></p>
+      <label><input id="portrait-replace" type="checkbox"> Allow replacement of a different portrait library on this card</label>
+    </div>
+    <div id="pokemon-fields">
     <label for="region"><b>Region</b></label>
     <select id="region"><option value="all">All available regions</option></select>
     <p id="art-coverage"></p>
-    <button id="art-send" disabled>Install selected sprites</button>
-    <button id="art-check" disabled>Check installed sprites</button>
+    </div>
+    <button id="art-send" disabled>Install selected artwork</button>
+    <button id="art-check" disabled>Check selected artwork</button>
     <p id="art-file" aria-live="off"></p><progress id="art-progress" value="0" max="1" aria-label="Artwork transfer progress"></progress>
+    <div id="sprite-options">
     <p>Artist sheets download directly from SpriteCollab and convert in your browser for personal, noncommercial use. Each region shows the available subset. The game supports all 809 species with or without these files. <a href="catalog/credits.txt">Per-file artist credits and terms</a>.</p>
     <details><summary>Manual SD copy and personal packs</summary>
       <p>Select one region to download a ZIP. Power off before removing the card, then merge the extracted mons folder into the card root. Keep your existing thumbs.bin when it covers other regions. The USB installer merges thumbnails for you.</p>
@@ -66,8 +78,9 @@
       <p><label for="local-art">Use compatible .bin files or a .pak you have permission to use</label><input type="file" id="local-art" multiple accept=".bin,.pak"></p>
       <button id="use-catalog">Return to source catalog</button>
     </details>
+    </div>
     <details><summary>Connection and transfer help</summary>
-      <p>USB artwork transfers require rc.2 or compatible ART2 firmware. On rc.1 you can use manual SD copy without updating the game. Firmware installation carries a risk of losing saves.</p>
+      <p>Pokémon transfers require ART2 firmware. Trainer uploads require Tide 5 or compatible firmware. For a manual install, power off first and back up the card before copying the library to <code>/mons/portraits.bin</code>. Firmware installation carries a risk of losing saves.</p>
       <p>Close serial monitors and other installer tabs. If you just flashed, restart in gameplay mode without holding BOOT. If a transfer stops, keep the card inserted, reconnect after two minutes and choose the region again. Matching files are skipped after readback. Check card free space and write protection if a write fails.</p>
     </details>
   </section>
@@ -95,8 +108,8 @@
       <ol>
         <li>Use desktop Chrome or Edge. Connect directly with a USB data cable. Close serial monitors and other tabs using the port.</li>
         <li>If the board won’t synchronize, hold BOOT, tap RESET, then release BOOT. If needed, hold BOOT while cycling board power. See the <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Firmware-Flashing">board guide</a> for download mode only. Skip its erase and demo instructions.</li>
-        <li>Click Install. Compare the port list before and after plugging in. Select only the new port. If none appears, try another data cable or USB port and check OS permissions. Cancel if uncertain.</li>
-        <li>Review the choice and acknowledge the risk. Leave full erase unchecked unless you intend to wipe the device. Keep the cable connected until all four regions verify. Power off, insert the card and power on without holding BOOT.</li>
+        <li>Choose Update Firmware or intentionally select Clean Installation. Compare the port list before and after plugging in. Select only the new port. If none appears, try another data cable or USB port and check OS permissions. Cancel if uncertain.</li>
+        <li>Review the choice and acknowledge the risk. Clean installation requires typing ERASE. Keep the cable connected through verification. Power off, insert the card and power on without holding BOOT.</li>
         <li>Stop after a write, verification or recovery error. Keep the logs private and preserve the board and card. Never use factory reset, erase or repartitioning as a fix.</li>
       </ol>
     </details>
@@ -105,7 +118,7 @@
     <div class="label">Release candidate</div>
     <h2>Release notes</h2>
     <p>Hybrid pairs player and party checkpoints with the SD Collection. It checks ownership and storage before capture and reconciles interrupted transfers. Explore works without a sprite pack. No third-party sprites or extracted music are included.</p>
-    <p>Tide 4 adds 18 day and night Home habitats and a new Trainer Profile with separate Gym Badges pages. Favorite interaction-time tracking is not implemented. This installer writes the full flash layout. Back up both stores before installing. Earlier community firmware cannot read Farm saves.
+    <p>Tide 5 adds local portrait libraries and application-only updates. Favorite interaction-time tracking is not implemented. Only Clean Installation writes the full layout. Back up both stores before installing. Earlier community firmware cannot read Farm saves.
       <a href="https://github.com/nommynomnom101/TamaPoke-nommys-edition/blob/@SHA@/docs/WEB-INSTALLER.md">Test coverage and limitations ↗</a></p>
     <details>
       <summary>Inspect the build and verify downloads</summary>

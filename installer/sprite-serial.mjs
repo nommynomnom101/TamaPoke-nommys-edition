@@ -9,6 +9,8 @@ async function timed(promise,what,ms=12000) {
   })]);}finally{clearTimeout(timer);}
 }
 const messages={
+  PATH:"Unsupported artwork path. Trainer uploads require Tide 5 or compatible firmware.",
+  RECOVERY:"Preserve the card and its backup files. Check the interrupted artwork replacement before retrying.",
   NO_SD:"Insert a writable FAT32 microSD and restart the game.",
   BACKUP_LOCKED:"A storage session is active. Finish it or wait two minutes, then reconnect.",
   WRITE_OPEN:"Cannot write the card. Check its write protection and free space.",

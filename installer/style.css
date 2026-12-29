@@ -61,3 +61,9 @@ footer { padding:0 0 32px; font-size:.85rem }
 #install:disabled + #serial, aside a { color:#713b07; font-weight:700 }
 #install:not(:disabled):hover { background:#064d43 }
 #install { box-shadow:0 3px #193941 }
+
+#clean:not(:disabled) { background:#a43318 }
+.install details:has(#clean) summary { color:#963115 }
+#sprites #portrait-replace { display:inline; margin-right:6px; accent-color:#096659 }
+#portrait-fields { padding:0 14px 16px; border-left:3px solid #87c1b4 }
+#portrait-summary { font-weight:700; overflow-wrap:anywhere }

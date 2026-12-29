@@ -59,6 +59,13 @@ class Device:
             raw = base64.b64decode(encoded)
             assert raw[0] == raw[-1] == 0xc0
             pkt = raw[1:-1].replace(b"\xdb\xdc", b"\xc0").replace(b"\xdb\xdd", b"\xdb")
+            if len(pkt) == 4:
+                ack, = struct.unpack("<I", pkt)
+                assert ack == self.sent
+                if ack == len(self.stream):
+                    return base64.b64encode(frame(hashlib.md5(self.stream).digest())).decode()
+                self.sent = min(len(self.stream),ack+4096)
+                return base64.b64encode(frame(self.stream[ack:self.sent])).decode()
             direction, op, length, checksum = struct.unpack("<BBHI", pkt[:8])
             assert direction == 0 and length == len(pkt)-8
             reply = self.handle(op, pkt[8:], checksum)
@@ -96,6 +103,16 @@ class Device:
             self.stub = True
             return response + frame(b"OHAI")
         assert self.stub, "Expected RAM stub"
+        if op == 0xd2:
+            addr, size, block, _ = struct.unpack("<4I", data)
+            assert block == 4096 and 0 < size <= 131072 and addr+size <= 0x310000
+            if self.fault == "read":
+                return reply(status=1)
+            self.stream = self.flash[addr:addr+size]
+            if self.fault=="tail" and self.events and addr+size==self.end:
+                self.stream[-1] ^= 1
+            self.sent = min(size, block)
+            return reply()+frame(self.stream[:self.sent])
         if op == 0xd0:
             self.events.append("erase")
             if self.fault == "erase":
@@ -104,6 +121,8 @@ class Device:
         elif op == 0x10:
             self.size, self.blocks, _, self.off = struct.unpack("<4I", data)
             self.events.append(("write", self.off, self.size))
+            self.end=self.off+((self.size+4095)//4096)*4096
+            self.flash[self.off:self.end]=b"\xff"*(self.end-self.off)
             self.payload = bytearray()
             self.seq = 0
         elif op == 0x11:

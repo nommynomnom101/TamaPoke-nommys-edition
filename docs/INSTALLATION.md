@@ -4,12 +4,12 @@ The source targets the Waveshare ESP32-S3-Touch-AMOLED-1.75 with a 466×466 disp
 
 ## Install from the browser
 
-**Either option can destroy Pokémon and progress.** Physical installation and save preservation are unverified. Read the backup section before connecting any device with a game.
+**Back up both stores. Clean installation permanently erases internal progress.** Physical installation and save preservation are unverified. Read the backup section before connecting any device with a game.
 
 1. On a computer, open the [installer](https://nommynomnom101.github.io/TamaPoke-nommys-edition/) directly in Chrome or Edge. Use a spare FAT32 card for a new game. Verify that a test file survives ejection and reinsertion. Never format an existing game card.
-2. Connect with a USB-C data cable. Click **Install TamaPoke nommys edition** and choose the port that appeared when you plugged in the board. Connecting may reset it. Check the printed model yourself. Web Serial cannot confirm display, wiring, PSRAM or board revision.
-3. Acknowledge the model and risk. **Install without full erase** replaces the bootloader, partition table, OTA boot selection and application. Factory firmware may be replaced. Leaving the erase box unchecked cannot guarantee retention of saves.
-4. Only if you intend to wipe all internal flash, check **Erase all internal flash**, click **Review erase**, type **ERASE** and click **Erase and install**. The wipe is permanent. Neither choice formats the removable card, but the game may lose its association with existing Collection files.
+2. Connect with a USB-C data cable. Select **Update Firmware** for supported Standard games or **Clean Installation** for a deliberate wipe and choose the port that appeared when you plugged in the board. Connecting may reset it. Check the printed model yourself. Web Serial cannot confirm display, wiring, PSRAM or board revision.
+3. Acknowledge the model and risk. **Update Firmware** verifies the installed Standard application, app0 selection, bootloader and partition table. It writes only the app sectors. If refused, stop and review [compatibility](TIDE5.md).
+4. Only for an intentional wipe, use **Clean Installation**, click **Review erase**, type **ERASE** and confirm. All internal flash will be erased. Your card is left alone but its Collection can become inaccessible.
 5. Keep the tab and cable connected through readback verification. Power off, insert the writable FAT32 card and restart without holding BOOT. Tap RESET if necessary. Built-in visuals work without [optional sprites](ASSETS.md).
 
 If the port is missing, try a different data cable or direct USB port. Close serial monitors and other tabs. To enter download mode, hold BOOT, tap RESET and release BOOT, or hold BOOT through a power cycle. Select the port again. See the [Waveshare guide](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75/Firmware-Flashing) for download mode only. Avoid its demo and erase steps.
