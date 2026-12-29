@@ -8480,9 +8480,12 @@ void drawPet() {
     gfx->setTextColor(inkColor());
     gfx->setTextSize(2);
     const char *l1 = T(S_NO_SPRITES);
+    const char *l2 = T(S_LOAD_SPRITES);
+    // Keep the original identity tile and baselines over detailed Home art.
+    const int half = 6 * (int)(strlen(l1) > strlen(l2) ? strlen(l1) : strlen(l2)) + 6;
+    gfx->fillRoundRect(CX-half, PET_CY-10, 2*half, 51, 7, gNight ? UI_BG_NIGHT : UI_BG_DAY);
     gfx->setCursor(CX - (int)strlen(l1) * 6, PET_CY - 4);
     gfx->print(l1);
-    const char *l2 = T(S_LOAD_SPRITES);
     gfx->setCursor(CX - (int)strlen(l2) * 6, PET_CY + 20);
     gfx->print(l2);
     return;

@@ -600,7 +600,9 @@ int main(int argc, char **argv) {
           if (entry.type1==type && !chosen) chosen=id;
         }
         if (!chosen) return 1;
+        extern void ensureMon();
         pet.speciesId=chosen;
+        ensureMon();
         pet.lastSeenEpoch=(shot[strlen(shot)-1]=='n'?22:12)*3600;
       } else if (!strcmp(shot,"route-day")) {
         pet.lastSeenEpoch = 12 * 3600;

@@ -206,6 +206,34 @@ def draw(t,night):
             b(x,y-9,2,10,4)
             for a,h in [(-4,0),(4,0),(0,-4),(0,4)]:o(x+a,y-10+h,3,3,7 if i%2 else 6)
             o(x,y-10,2,2,9)
+    # Edge dressing leaves the center open for the animated partner.
+    if t in (1,5,8):
+        for y in range(85,112,8):
+            for x in range((y%3)*9,240,28):
+                b(x,y,25,2,4);b(x,y-1,20,1,6);b(x,y,2,5,4)
+    if t==0:
+        for x in (15,177):
+            b(x,93,48,6,3)
+            for k in range(5):
+                a=x+k*9
+                p(7,a,98,a+4,93,a+8,93,a+4,98)
+        if night:
+            l(8,128,0,119,9,125,9,116,19,w=2)
+    if t==3:
+        for x,y in [(18,96),(60,99),(181,83),(210,109)]:
+            for dx in (-6,0,6):
+                p(4,x,y,x+dx,y-9,x+dx+3,y-5)
+            b(x-8,y,17,2,6)
+    if t in (2,6,7,9,11):
+        for x in list(range(7,76,8))+list(range(172,237,8)):
+            y=rng.randrange(99,113)
+            for dx in (-5,0,5):
+                p(3 if t in (7,9) else 4,x,y,x+dx,y-rng.randrange(5,13),x+3,y)
+            b(x-1,y-4,2,2,6)
+    if t==10:
+        for x in range(0,240,24):
+            b(x,99,22,10,4);b(x,99,22,2,6)
+            for k in (2,17):b(x+k,103,3,3,3)
     if night:
         for i in range(12):
             x=rng.choice((rng.randrange(14,78),rng.randrange(166,224)))
