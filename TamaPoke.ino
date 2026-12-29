@@ -34,6 +34,7 @@ static void drawBack(const BackScene &b, int y0);
 #include "save.h"
 #include "pet.h"
 #include "sdmon.h"
+#include "portrait_pack.h"
 #include "collection.h"
 #include "collection_migration.h"
 #include "transfer.h"
@@ -6098,7 +6099,7 @@ static void renderPlayerBadges() {
   } else {
     drawAvatar(pet.avatar, CX - AVATAR_PX * 2, 72, 4);
     // the sprite alone is not always obvious at 16x16, so it is named
-    const char *an = AVATARS[pet.avatar % AVATAR_COUNT].name;
+    const char *an = portraits.valid ? portraits.name(pet.avatar) : AVATARS[pet.avatar % AVATAR_COUNT].name;
     gfx->setTextColor(UI_INK);
     gfx->setTextSize(1);
     gfx->setCursor(CX - (int)strlen(an) * 3, 143);
@@ -8799,9 +8800,10 @@ void drawAvatar(uint8_t which, int x, int y, int s) {
   const AvatarArt &a = AVATARS[which % AVATAR_COUNT];
   for (int r = 0; r < AVATAR_PX; r++)
     for (int c = 0; c < AVATAR_PX; c++) {
-      uint8_t v = a.idx[r * AVATAR_PX + c];
-      if (v == 0xFF) continue;
-      gfx->fillRect(x + c * s, y + r * s, s, s, a.pal[v]);
+      const unsigned index = r * AVATAR_PX + c;
+      const uint8_t v = portraits.valid ? portraits.pixel(which, index) : a.idx[index];
+      if (v == (portraits.valid ? 3 : 0xFF)) continue;
+      gfx->fillRect(x + c * s, y + r * s, s, s, portraits.valid ? portraits.color(which, v) : a.pal[v]);
     }
 }
 

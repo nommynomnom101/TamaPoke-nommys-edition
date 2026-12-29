@@ -1,4 +1,5 @@
 #include "sdmon.h"
+#include "portrait_pack.h"
 #include "noart.h"
 #include "pin_config.h"
 #include "pet.h"   // gRegionArt, REGIONS -- the mask this narrows
@@ -16,6 +17,7 @@ static bool artSession = false;
 static uint32_t sdBackupLastMs = 0;
 static const uint32_t SD_BACKUP_TIMEOUT_MS = 120000UL;
 SdThumbs thumbs;
+PortraitPack portraits;
 
 void sdBackupPoll(uint32_t nowMs) {
   if (sdBackupActive && nowMs - sdBackupLastMs > SD_BACKUP_TIMEOUT_MS) {
@@ -131,7 +133,9 @@ void PmdMon::unload() {
 
 bool SdThumbs::load() {
   clear();
+  portraits.valid = false;
   if (!sdReady) return false;
+  portraits.read(SD_MMC.open("/mons/portraits.bin", FILE_READ));
   File f = openArt("/mons/thumbs.bin");
   if (!f) {
     Serial.println("sin thumbs.bin (galeria sin miniaturas)");

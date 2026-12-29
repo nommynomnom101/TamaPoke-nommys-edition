@@ -632,6 +632,10 @@ static void sketchGameplay() {
   for (int tap=1; tap<=8; ++tap) {
     onTap(233,108);
     need(committed().player.avatar == (originalAvatar+tap)%8);
+    if (tap == 5) {
+      Game restarted;
+      need(restarted.boot() && restarted.pet.avatar == (originalAvatar+5)%8);
+    }
   }
   playerOpen = false;
   check(committed().player.avatar == originalAvatar, "Trainer Card saves all eight choices and wraps");

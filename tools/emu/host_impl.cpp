@@ -2,6 +2,7 @@
 // TPK2/TPTH parser, just reading from a directory instead of the SD card.
 #include "Arduino.h"
 #include "sdmon.h"
+#include "portrait_pack.h"
 #include "rtcbat.h"
 #include "audio.h"
 #include "linknow.h"
@@ -49,6 +50,7 @@ bool sdBackupActive = false;
 void (*emuBackupPoll)(uint32_t) = nullptr;
 void sdBackupPoll(uint32_t now) { if (emuBackupPoll) emuBackupPoll(now); }
 SdThumbs thumbs;
+PortraitPack portraits;
 
 static uint8_t *slurp(const std::string &path, uint32_t *size) {
   FILE *f = fopen(path.c_str(), "rb");
@@ -107,6 +109,19 @@ void PmdMon::unload() {
 
 bool SdThumbs::load() {
   clear();
+  portraits.valid = false;
+#if TAMAPOKE_AUTHORITY_GAMEPLAY
+  if (sdReady) portraits.read(SD_MMC.open("/mons/portraits.bin", FILE_READ));
+  if (g_externalSprites)
+#endif
+  {
+    FILE *f = fopen((g_spriteDir + "/portraits.bin").c_str(), "rb");
+    if (f) {
+      if (fread(portraits.bytes, 1, sizeof(portraits.bytes), f) == sizeof(portraits.bytes)
+          && fgetc(f) == EOF && !ferror(f)) portraits.validate();
+      fclose(f);
+    }
+  }
   data = readArt("/thumbs.bin", &size);
   if (!data) { Serial.println("emu: no thumbs.bin"); return false; }
   if (!acceptHeader()) { clear(); return false; }
