@@ -624,6 +624,18 @@ static void sketchGameplay() {
   loop();
   check(wildScheduler.nextDue() > ANCHOR && committed().player.wildDueEpoch == wildScheduler.nextDue(),
         "real loop checkpoints the scheduled wild deadline");
+  extern bool playerOpen;
+  extern uint8_t playerPage;
+  playerOpen = true;
+  playerPage = 0;
+  const auto originalAvatar = committed().player.avatar;
+  for (int tap=1; tap<=8; ++tap) {
+    onTap(233,108);
+    need(committed().player.avatar == (originalAvatar+tap)%8);
+  }
+  playerOpen = false;
+  check(committed().player.avatar == originalAvatar, "Trainer Card saves all eight choices and wraps");
+
   const auto preBattle = nvs();
   const auto id = pet.liveCollectionId;
   nvsFaults().reset();

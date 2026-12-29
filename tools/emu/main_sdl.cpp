@@ -222,6 +222,8 @@ extern uint8_t btlMenu;
 void startTrainerBattle(uint8_t idx, bool hard);
 void onTap(int16_t x, int16_t y);   // the first-boot shots tap their way in
 extern bool gymOpen, playerOpen;
+extern uint16_t collectionPageCount;
+extern bool collectionPageMore;
 extern bool galleryDirty;
 extern uint8_t galleryRegion;
 extern uint8_t gymRegion;
@@ -609,6 +611,31 @@ int main(int argc, char **argv) {
         onSwipe(1); onSwipe(1);
       } else if (!strcmp(shot, "menu")) onTap(233, 43);
       else if (!strcmp(shot, "clock")) { onTap(233, 43); onTap(233, 228); }
+      else if (!strncmp(shot, "terminal-", 9)) {
+        bool team = !strcmp(shot, "terminal-team");
+        for (int i=0; i<(team ? 6 : 8); ++i) {
+          PartyMon m{}; m.dex=i+1; m.level=i+9; m.shiny=i==2;
+          uint64_t id=0; uint16_t exp=0;
+          if (!gameplayPersistence.captureWild(m,id,false,exp)) return 1;
+          if (!team && !gameplayPersistence.editStorage(OwnershipOperation::Deposit,0).committed()) return 1;
+        }
+        onSwipe(-1);
+        if (!team) {
+          onTap(233,344); render();
+          if (collectionPageCount!=6 || !collectionPageMore) return 1;
+          if (!strcmp(shot,"terminal-next")) {
+            onSwipe(-1); render();
+            if (collectionPageCount!=2 || collectionPageMore) return 1;
+          }
+        }
+      }
+      else if (!strncmp(shot, "portrait-", 9)) {
+        playerOpen = true; playerPage = 0;
+        const int taps = atoi(shot + 9);
+        const int initial = pet.avatar;
+        for (int i=0; i<taps; ++i) onTap(233, 108);
+        if (pet.avatar != (initial+taps)%8) return 1;
+      }
       else if (!strcmp(shot, "party-hub")) onSwipe(-1);
       else if (!strcmp(shot, "box")) { onSwipe(-1); onTap(233, 344); }
       else if (!strcmp(shot, "explore")) { onSwipe(1); onTap(301, 358); }

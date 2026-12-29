@@ -62,9 +62,9 @@ static uint32_t recoveryAttempts = 0;
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 #if TAMAPOKE_PERSONAL_TEST
-#define FW_VERSION "3.12-farm-rc.1-tide2-personal"
+#define FW_VERSION "3.12-farm-rc.1-tide3-personal"
 #else
-#define FW_VERSION "3.12-farm-rc.1-tide2"
+#define FW_VERSION "3.12-farm-rc.1-tide3"
 #endif
 #else
 #if TAMAPOKE_AUTHORITY_BOOT
@@ -2206,9 +2206,20 @@ static void openExplore() {
   exploreNotice = nullptr;
 }
 
+#include "menu_art.h"
+
+static void menuPlate(const uint8_t *runs, const uint16_t *colors) {
+  for (int y = 0; y < 466; y += 2) {
+    for (int x = 0; x < 466;) {
+      int width = 2 * *runs++;
+      gfx->fillRect(x, y, width, 2, colors[*runs++]);
+      x += width;
+    }
+  }
+}
+
 static void renderExplore() {
-  gfx->fillScreen(RGB565_BLACK);
-  gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
+  menuPlate(GroveRuns, GroveColors);
   shelfText("EXPLORE", 44, 3);
   gfx->fillRoundRect(77, 119, 312, 65, 14, UI_WHITE);
   gfx->drawRoundRect(77, 119, 312, 65, 14, UI_INK);
@@ -2233,7 +2244,10 @@ static void renderExplore() {
   const char *notice = exploreNotice;
   if (pet.isEgg()) notice = "Hatch your Pokemon to explore";
   else if (collection.availability() != COLLECTION_OK) notice = "Restore verified Collection storage";
-  if (notice) shelfText(notice, 368, 1, UI_BAR_WARN);
+  if (notice) {
+    gfx->fillRoundRect(109, 362, 248, 20, 4, UI_WHITE);
+    shelfText(notice, 368, 1, UI_INK);
+  }
   shelfText(itemView == ItemView::Battle ? T(S_BACK) : "< BATTLES", 404, 2);
   gfx->flush();
 }
@@ -6888,8 +6902,11 @@ static void renderRegionPick(uint8_t mode) {
   uint8_t pages = rpickPageCount(mode);
   if (rpickPage >= pages) rpickPage = 0;
   uint8_t first = (uint8_t)(rpickPage * RPICK_PER_PAGE);
-  gfx->fillScreen(RGB565_BLACK);
-  gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
+  if (forGyms) menuPlate(CourtRuns, CourtColors);
+  else {
+    gfx->fillScreen(RGB565_BLACK);
+    gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
+  }
   char ttl[40];
   if (mode == RPICK_FOR_START) snprintf(ttl, sizeof(ttl), "%s", T(S_CHOOSE_REGION));
   else if (forGyms) snprintf(ttl, sizeof(ttl), "%s", T(S_GYMS));
@@ -6915,6 +6932,13 @@ static void renderRegionPick(uint8_t mode) {
     bool open = forGyms || regionAvailable(i);
     gfx->fillRoundRect(RPICK_X, y, RPICK_W, RPICK_H, 12, open ? UI_WHITE : UI_BG_DAY);
     gfx->drawRoundRect(RPICK_X, y, RPICK_W, RPICK_H, 12, open ? UI_INK : UI_TRACK);
+    if (forGyms && row == 1 && strlen(TRAINER_SETS[i].region) <= 6 && strlen(T(S_BADGES_FMT)) <= 12) {
+      gfx->fillCircle(CX-8, y+31, 15, UI_INK);
+      gfx->fillCircle(CX-8, y+31, 12, 0xF30A);
+      gfx->fillRect(CX-22, y+29, 29, 4, UI_INK);
+      gfx->fillCircle(CX-8, y+31, 7, UI_INK);
+      gfx->fillCircle(CX-8, y+31, 4, UI_WHITE);
+    }
     const char *nm = forGyms ? TRAINER_SETS[i].region : REGIONS[i].name;
     gfx->setTextColor(open ? UI_INK : UI_TRACK);
     gfx->setTextSize(3);
@@ -6934,7 +6958,7 @@ static void renderRegionPick(uint8_t mode) {
                pet.registeredCountIn(REGIONS[i].lo, REGIONS[i].hi),
                (unsigned)(REGIONS[i].hi - REGIONS[i].lo + 1));
     if (sub[0]) {
-      gfx->setTextColor(UI_TRACK);
+      gfx->setTextColor(forGyms ? UI_INK : UI_TRACK);
       gfx->setTextSize(2);
       gfx->setCursor(RPICK_X + RPICK_W - 18 - (int)strlen(sub) * 12, y + 22);
       gfx->print(sub);
@@ -6957,11 +6981,11 @@ static void renderRegionPick(uint8_t mode) {
     for (uint8_t d = 0; d < pages; d++) {
       int cx = CX - total / 2 + d * 16;
       if (d == rpickPage) gfx->fillCircle(cx, RPICK_DOTS_Y, RPICK_DOT_R, UI_INK);
-      else gfx->drawCircle(cx, RPICK_DOTS_Y, RPICK_DOT_R, UI_TRACK);
+      else gfx->drawCircle(cx, RPICK_DOTS_Y, RPICK_DOT_R, forGyms ? UI_INK : UI_TRACK);
     }
   }
   if (mode != RPICK_FOR_START) {          // first boot has nowhere to go back to
-    gfx->setTextColor(UI_TRACK);
+    gfx->setTextColor(forGyms ? UI_INK : UI_TRACK);
     gfx->setTextSize(2);
     gfx->setCursor(CX - strlen(T(S_BACK)) * 6, 392);
     gfx->print(T(S_BACK));
@@ -7321,9 +7345,30 @@ static void drawStorageTabs(bool sdActive) {
   }
 }
 
+static void terminalSlot(int x, int y, bool empty, bool team) {
+  const uint16_t edge = team ? 0xFDCA : 0x4576;
+  gfx->fillRoundRect(x, y, PARTY_CELL_W, PARTY_CELL_H, 4, 0x21ED);
+  gfx->fillRoundRect(x+2, y+2, PARTY_CELL_W-4, PARTY_CELL_H-6, 5, edge);
+  gfx->fillRect(x+5, y+5, PARTY_CELL_W-10, PARTY_CELL_H-12, empty ? 0xD77C : 0xFFFE);
+  if (!empty) gfx->fillRect(x+6, y+6, 44, PARTY_CELL_H-14, team ? 0xFF54 : 0xBF5F);
+}
+
+static void terminalThumb(int dex, int x, int y) {
+  const uint8_t *thumb = thumbs.get(dex);
+  if (thumb) {
+    drawThumb(thumb, x - 8, y - 2, 1, false);
+    return;
+  }
+  char number[10];
+  snprintf(number, sizeof(number), "#%03d", dex);
+  gfx->setTextColor(UI_INK);
+  gfx->setTextSize(1);
+  gfx->setCursor(x + 28 - (int)strlen(number)*3, y + 30);
+  gfx->print(number);
+}
+
 void renderBox() {
-  gfx->fillScreen(RGB565_BLACK);
-  gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
+  menuPlate(TerminalRuns, TerminalColors);
   if (boxSwapFrom) {
     char head[32];
     snprintf(head, sizeof(head), T(S_BOX_FMT), party.boxCount(), BOX_SLOTS);
@@ -7346,18 +7391,15 @@ void renderBox() {
     const PartyMon &m = party.box[idx];
     int x = PARTY_GRID_X + (i % 2) * (PARTY_CELL_W + 10);
     int y = 88 + (i / 2) * (PARTY_CELL_H + 8);
-    gfx->fillRoundRect(x, y, PARTY_CELL_W, PARTY_CELL_H, 10,
-                       m.empty() ? UI_TRACK : UI_WHITE);
-    gfx->drawRoundRect(x, y, PARTY_CELL_W, PARTY_CELL_H, 10, UI_INK);
+    terminalSlot(x, y, m.empty(), false);
     if (m.empty()) {
-      gfx->setTextColor(0x8410);
+      gfx->setTextColor(UI_INK);
       gfx->setTextSize(1);
       gfx->setCursor(x + PARTY_CELL_W / 2 - 18, y + PARTY_CELL_H / 2 - 4);
       gfx->print(T(S_PARTY_EMPTY));
       continue;
     }
-    const uint8_t *th = thumbs.get(m.dex);
-    if (th) drawThumb(th, x - 14, y - 4, 2, false);
+    terminalThumb(m.dex, x, y);
     gfx->setTextColor(UI_INK);
     gfx->setTextSize(1);
     gfx->setCursor(x + 52, y + 16);
@@ -7373,7 +7415,7 @@ void renderBox() {
     if (i == boxPage) gfx->fillCircle(dx, 366, 5, UI_INK);
     else gfx->drawCircle(dx, 366, 4, UI_INK);
   }
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_INK);
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(T(S_BACK)) * 6, 392);
   gfx->print(T(S_BACK));
@@ -7426,8 +7468,7 @@ void renderCollection() {
     collectionPageDirty = true;       // retry after a card is restored/remounted
   }
   else loadCollectionPage();
-  gfx->fillScreen(RGB565_BLACK);
-  gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
+  menuPlate(TerminalRuns, TerminalColors);
   bool legacyNeeded = legacyBoxNeeded();
   if (legacyNeeded) drawStorageTabs(true);
   else {
@@ -7438,7 +7479,7 @@ void renderCollection() {
 #endif
     gfx->setTextColor(UI_INK);
     gfx->setTextSize(3);
-    gfx->setCursor(CX - (int)strlen(head) * 9, 18);
+    gfx->setCursor(CX - (int)strlen(head) * 9, 28);
     gfx->print(head);
   }
 
@@ -7452,7 +7493,11 @@ void renderCollection() {
     int x = COLLECTION_FILTER_X + i * (COLLECTION_FILTER_W + COLLECTION_FILTER_GAP);
     bool selected = collectionFilter == filters[i];
     gfx->fillRoundRect(x, COLLECTION_FILTER_Y, COLLECTION_FILTER_W,
-                       COLLECTION_FILTER_H, 9, selected ? UI_BAR_OK : UI_WHITE);
+                       COLLECTION_FILTER_H, 9, selected ? 0xFF28 : UI_WHITE);
+    if (selected) {
+      for (int dx=0; dx<9; dx+=2)
+        gfx->fillRect(x+5+dx, COLLECTION_FILTER_Y+12+dx, 2, 18-2*dx, UI_INK);
+    }
     gfx->drawRoundRect(x, COLLECTION_FILTER_Y, COLLECTION_FILTER_W,
                        COLLECTION_FILTER_H, 9, UI_INK);
     gfx->setTextColor(UI_INK);
@@ -7470,12 +7515,10 @@ void renderCollection() {
       const PartyMon &m = r.mon;
       int x = PARTY_GRID_X + (i % 2) * (PARTY_CELL_W + 10);
       int y = 132 + (i / 2) * (PARTY_CELL_H + 8);
-      gfx->fillRoundRect(x, y, PARTY_CELL_W, PARTY_CELL_H, 10, UI_WHITE);
-      gfx->drawRoundRect(x, y, PARTY_CELL_W, PARTY_CELL_H, 10, UI_INK);
-      const uint8_t *th = thumbs.get(m.dex);
-      if (th) drawThumb(th, x - 14, y - 4, 2, false);
+      terminalSlot(x, y, false, false);
+      terminalThumb(m.dex, x, y);
       const DexEntry &d = DEX_TBL[m.dex];
-      gfx->setTextColor(d.accent);
+      gfx->setTextColor(0x1250);
       gfx->setTextSize(1);
       gfx->setCursor(x + 52, y + 10);
       gfx->print(m.nick[0] ? m.nick : "-");
@@ -7488,12 +7531,13 @@ void renderCollection() {
       gfx->print(level);
       const char *origin = r.origin == COLLECTION_RAISED
                              ? T(S_ORIGIN_RAISED) : T(S_ORIGIN_CAUGHT);
-      gfx->setTextColor(r.origin == COLLECTION_RAISED ? UI_BAR_OK : UI_BAR_WARN);
+      gfx->setTextColor(r.origin == COLLECTION_RAISED ? 0x036C : 0xA260);
       gfx->setCursor(x + 52, y + 56);
       gfx->print(origin);
     }
     if (!collectionPageCount) {
-      gfx->setTextColor(UI_TRACK);
+      gfx->fillRoundRect(110, CY-22, 246, 44, 6, 0xB7DF);
+      gfx->setTextColor(UI_INK);
       gfx->setTextSize(2);
       gfx->setCursor(CX - (int)strlen(T(S_COLLECTION_EMPTY)) * 6, CY - 8);
       gfx->print(T(S_COLLECTION_EMPTY));
@@ -7506,11 +7550,11 @@ void renderCollection() {
              (unsigned long)collectionPage + 1, collectionPageMore ? " >" : "");
 #endif
     gfx->setTextColor(UI_INK);
-    gfx->setTextSize(1);
-    gfx->setCursor(CX - (int)strlen(page) * 3, 370);
+    gfx->setTextSize(2);
+    gfx->setCursor(CX - (int)strlen(page) * 6, 373);
     gfx->print(page);
   }
-  gfx->setTextColor(UI_TRACK);
+  gfx->setTextColor(UI_INK);
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(T(S_BACK)) * 6, 408);
   gfx->print(T(S_BACK));
@@ -7781,22 +7825,19 @@ void boxTap(int16_t x, int16_t y) {
 
 void drawPartySlot(int i, int x, int y) {
   const PartyMon &m = partySlotProfile(i);
-  gfx->fillRoundRect(x, y, PARTY_CELL_W, PARTY_CELL_H, 10,
-                     m.empty() ? UI_TRACK : UI_WHITE);
-  gfx->drawRoundRect(x, y, PARTY_CELL_W, PARTY_CELL_H, 10, UI_INK);
+  terminalSlot(x, y, m.empty(), true);
   if (m.empty()) {
-    gfx->setTextColor(0x8410);
+    gfx->setTextColor(UI_INK);
     gfx->setTextSize(2);
     gfx->setCursor(x + (PARTY_CELL_W - (int)strlen(T(S_PARTY_EMPTY)) * 12) / 2,
                    y + PARTY_CELL_H / 2 - 8);
     gfx->print(T(S_PARTY_EMPTY));
     return;
   }
-  const uint8_t *th = thumbs.get(m.dex);
-  if (th) drawThumb(th, x - 6, y - 3, 1, false);
+  terminalThumb(m.dex, x, y);
   const DexEntry &d = DEX_TBL[m.dex];
   const char *nm = m.nick[0] ? m.nick : d.name;
-  gfx->setTextColor(d.accent);
+  gfx->setTextColor(0x1250);
   gfx->setTextSize(1);
   gfx->setCursor(x + 62, y + 18);
   gfx->print(nm);
@@ -7814,18 +7855,18 @@ void drawPartySlot(int i, int x, int y) {
 }
 
 void renderParty() {
-  gfx->fillScreen(RGB565_BLACK);
-  gfx->fillCircle(CX, CY, 231, UI_BG_DAY);
+  menuPlate(TerminalRuns, TerminalColors);
 
   char head[24];
   snprintf(head, sizeof(head), T(S_PARTY_FMT), partyProfileCount());
   gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - (int)strlen(head) * 9, 42);
+  const int titleSize = strlen(head) > 9 ? 2 : 3;
+  gfx->setTextSize(titleSize);
+  gfx->setCursor(CX - (int)strlen(head) * 3 * titleSize, 32);
   gfx->print(head);
 
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
-  if (!partyPick) shelfText("SWIPE LEFT: FARM", 68, 2);
+  if (!partyPick) shelfText("SWIPE LEFT: FARM", 60, 2);
 #endif
   // The normal button opens the expandable SD Box. If legacy NVS data or an
   // armed legacy swap exists, retain its old count so that storage is visible
@@ -7843,7 +7884,7 @@ void renderParty() {
 #endif
     bool armed = boxSwapFrom != 0;
     gfx->fillRoundRect(BOXBTN_X, BOXBTN_Y, BOXBTN_W, BOXBTN_H, 10,
-                       armed ? UI_BAR_WARN : UI_BG_DAY);
+                       armed ? UI_BAR_WARN : 0x9FFF);
     gfx->drawRoundRect(BOXBTN_X, BOXBTN_Y, BOXBTN_W, BOXBTN_H, 10, UI_INK);
     gfx->setTextColor(UI_INK);
     gfx->setTextSize(2);
