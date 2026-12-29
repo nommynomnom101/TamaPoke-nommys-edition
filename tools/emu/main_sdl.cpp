@@ -589,6 +589,19 @@ int main(int argc, char **argv) {
       } else if (!strcmp(shot,"route-explore")) {
         onSwipe(1); onTap(301,358); onTap(233,320);
         if (!battleOpen) return 1;
+      } else if (!strncmp(shot,"habitat-",8)) {
+        extern uint8_t homeSceneId(int);
+        static const uint8_t expected[] = {0,3,1,6,2,5,7,8,9,10,11,12,4,13,14,15,16,17};
+        if (homeSceneId(-1) || homeSceneId(0) || homeSceneId(DEX_COUNT+1)) return 1;
+        int chosen = 0, type = atoi(shot+8);
+        for (int id=1; id<=DEX_COUNT; ++id) {
+          const auto &entry = DEX_TBL[id];
+          if (entry.type1>=18 || homeSceneId(id)!=expected[entry.type1] || entry.biome>=6) return 1;
+          if (entry.type1==type && !chosen) chosen=id;
+        }
+        if (!chosen) return 1;
+        pet.speciesId=chosen;
+        pet.lastSeenEpoch=(shot[strlen(shot)-1]=='n'?22:12)*3600;
       } else if (!strcmp(shot,"route-day")) {
         pet.lastSeenEpoch = 12 * 3600;
       } else if (!strncmp(shot, "tide-", 5) && strlen(shot)==8) {

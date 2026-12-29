@@ -63,9 +63,9 @@ static uint32_t recoveryAttempts = 0;
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 #if TAMAPOKE_PERSONAL_TEST
-#define FW_VERSION "3.12-farm-rc.1-tide3-personal"
+#define FW_VERSION "3.12-farm-rc.1-tide4-personal"
 #else
-#define FW_VERSION "3.12-farm-rc.1-tide3"
+#define FW_VERSION "3.12-farm-rc.1-tide4"
 #endif
 #else
 #if TAMAPOKE_AUTHORITY_BOOT
@@ -3442,9 +3442,21 @@ static const uint16_t BIOME_SOIL[6] = {
 };
 
 // The home status occupies the first 110 rows. Keep that band quiet.
+#include "home_art.h"
+
+uint8_t homeSceneId(int dex) {
+  if (dex < 1 || dex > DEX_COUNT) return 0;
+  // Primary type, in PkType order. Original six landscapes retain their IDs.
+  static constexpr uint8_t ids[] = {0,3,1,6,2,5,7,8,9,10,11,12,4,13,14,15,16,17};
+  static_assert(sizeof(ids) == TYPE_COUNT && BACK_BIOMES == 6, "Review Home type mapping");
+  const uint8_t type = DEX_TBL[dex].type1;
+  return type < TYPE_COUNT ? ids[type] : 0;
+}
+
 void drawScene(uint8_t biome, uint32_t now, bool night) {
-  if (biome >= BACK_BIOMES) biome = 0;
-  const auto &scene = BACKS[biome][night ? 1 : 0];
+  if (biome >= BACK_BIOMES + sizeof(HOME_EXTRA)/sizeof(HOME_EXTRA[0])) biome = 0;
+  const auto &scene = biome < BACK_BIOMES ? BACKS[biome][night]
+                                         : HOME_EXTRA[biome - BACK_BIOMES][night];
   const int hour = sceneHour();
   const uint16_t sky = night ? UI_BG_NIGHT : hour < 8 ? 0xfdd7 : hour >= 18 ? 0xfdb0 : 0xa75e;
   gfx->fillRect(0, 0, 466, 110, sky);
@@ -3663,7 +3675,7 @@ void render() {
   gNight = pet.sleeping || h < 6 || h >= 20;
   // drawScene cubre los 466x466 completos: sin fillScreen(NEGRO) previo para
   // que un flush DMA solapado nunca capture negro a medias (anti-parpadeo)
-  drawScene(pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome, millis(), gNight);
+  drawScene(pet.isEgg() ? 0 : homeSceneId(pet.speciesId), millis(), gNight);
 
   if (pet.ceremony) {
     const DexEntry &d = DEX_TBL[pet.speciesId];
