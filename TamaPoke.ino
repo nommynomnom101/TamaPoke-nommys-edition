@@ -2022,6 +2022,18 @@ void handleTouch() {
 
 void openClock();  // prototipo
 
+#include "menu_art.h"
+
+static void menuPlate(const uint8_t *runs, const uint16_t *colors) {
+  for (int y = 0; y < 466; y += 2) {
+    for (int x = 0; x < 466;) {
+      int width = 2 * *runs++;
+      gfx->fillRect(x, y, width, 2, colors[*runs++]);
+      x += width;
+    }
+  }
+}
+
 #if TAMAPOKE_AUTHORITY_GAMEPLAY
 constexpr uint8_t SHELF_PAGE_SIZE = 4;
 constexpr int SHELF_X = 77, SHELF_W = 312, SHELF_Y = 151, SHELF_ROW_H = 45, SHELF_ROW_STEP = 51;
@@ -2204,18 +2216,6 @@ static void openExplore() {
   sdScanRegionArt(false);
   exploreOpen = true;
   exploreNotice = nullptr;
-}
-
-#include "menu_art.h"
-
-static void menuPlate(const uint8_t *runs, const uint16_t *colors) {
-  for (int y = 0; y < 466; y += 2) {
-    for (int x = 0; x < 466;) {
-      int width = 2 * *runs++;
-      gfx->fillRect(x, y, width, 2, colors[*runs++]);
-      x += width;
-    }
-  }
 }
 
 static void renderExplore() {
