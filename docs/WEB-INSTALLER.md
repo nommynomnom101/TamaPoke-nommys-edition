@@ -1,5 +1,7 @@
 # Hybrid browser installer
 
+For [Tide 3](TIDE3.md), Pages first validates a fresh source build. It then checks the matching Standard release application against the SHA-256 in `installer/standard.json` and validates the four final images again. Only the pinned application may be served. Keep a verified paired backup. Farm saves cannot be opened by RC5.
+
 [Install from GitHub Pages](https://nommynomnom101.github.io/TamaPoke-nommys-edition/) · [Setup and troubleshooting](INSTALLATION.md)
 
 Public flashing is enabled. **Physical flashing, boot and save migration remain unverified.**

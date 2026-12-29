@@ -37,7 +37,7 @@ The script checks the staged sources, profile, linked safeguards, image format,
 partitions, hashes and archive contents. It does not publish or flash anything.
 
 ```powershell
-python tools/package_farm.py --hybrid build/hybrid-rc-final-esp32 --personal build/hybrid-personal-esp32 --output build/farm-candidate
+python tools/package_farm.py --hybrid build/hybrid-rc-final-esp32 --personal build/hybrid-personal-esp32 --tide 3 --output build/tide3-candidate
 ```
 
 Use PowerShell 7 (`pwsh`) for the build helper when the Windows profile path contains spaces.

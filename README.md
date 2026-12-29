@@ -2,7 +2,7 @@
 
 [**Open the Hybrid web installer**](https://nommynomnom101.github.io/TamaPoke-nommys-edition/)
 
-**This branch contains a local Farm candidate. The public installer does not install Farm. Hardware validation is pending.**
+**[Tide 3 release notes](docs/TIDE3.md)** · Check the version on the installer before connecting. Earlier community firmware cannot read Farm saves.
 Use desktop Chrome or Edge. Both choices can destroy Pokémon and player progress.
 The browser has no verified save-preserving update. See the [local recovery tools](tools/recovery/README.md) for the controlled application-only update procedure. [How it works and what was tested](docs/WEB-INSTALLER.md)
 
@@ -10,7 +10,7 @@ The browser has no verified save-preserving update. See the [local recovery tool
 
 Raise a Pokémon on a wrist-sized ESP32-S3 handheld. Care for it between battles, take it exploring, and build a Collection that survives a reboot. This free, unofficial modification builds on Quique Tortosa’s TamaPoke, Dylan Dao’s expanded gameplay fork, and selected features from Squithy’s TamaPokeLAN. [Credits](CREDITS.md)
 
-**Source version `3.12-farm-rc.1` (local candidate). Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** Physical board and upgrade acceptance are pending.
+**Source version `3.12-farm-rc.1-tide3`. Hybrid gameplay requires a verified writable FAT32 microSD card, even when you use the built-in graphics.** Physical board and upgrade acceptance are pending.
 
 ![The gameplay screen rendered by the emulator using built-in fallback art](docs/screens/gameplay.png)
 
@@ -59,7 +59,7 @@ Open **Install Pokémon sprites** on the same installer. Boot the game on a writ
 
 ## Validation
 
-The rc.1 baseline passed 94 native regression suite runs. Rc.2 adds a production artwork-transfer test to the Standard and Personal Hybrid runs. The ESP32-S3 Hybrid build passed. The no-sprite regression exercised battle, capture, persistence and recovery, and checked that removing storage prevented capture and ball debit. Mocked audio and sensor tests and the SDL emulator smoke test passed. A community tester reported installation and gameplay on rc.1. Physical validation of rc.2 and save-preserving upgrades is pending. [Validation results](docs/VALIDATION.md)
+Tide 3 passed native gameplay, save, storage and transfer checks in both Standard and Personal profiles, with separate legacy regression coverage. The emulator also exercised the eight portrait choices, six-entry Box paging and the optional local pack. Physical hardware verification is separate. See [Tide 3 notes](docs/TIDE3.md) and [earlier validation results](docs/VALIDATION.md).
 
 ## Known issues
 

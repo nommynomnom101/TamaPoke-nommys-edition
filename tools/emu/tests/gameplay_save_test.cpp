@@ -1,4 +1,5 @@
 #include "gameplay_save.h"
+#include "portrait_pack.h"
 #include "boot_authority.h"
 #include "collection_migration.h"
 #include "pokemon_record_wire.h"
@@ -624,6 +625,28 @@ static void sketchGameplay() {
   loop();
   check(wildScheduler.nextDue() > ANCHOR && committed().player.wildDueEpoch == wildScheduler.nextDue(),
         "real loop checkpoints the scheduled wild deadline");
+  {
+    // Feed a synthetic pack through the same bounded File reader as firmware.
+    const auto directory = fixture.card / "mons";
+    fs::create_directories(directory);
+    const auto writes = SimSd::writeAttempts;
+    uint8_t blob[668] = {'T','P','A','1',8,16,16,3,159,70,27,95};
+    for (unsigned i=12; i<sizeof(blob); i+=82) blob[i] = 'A';
+    const auto load = [&](size_t length) {
+      std::ofstream file(directory / "portraits.bin", std::ios::binary);
+      file.write((const char *)blob, length);
+      file.close();
+      portraits.read(SD_MMC.open("/mons/portraits.bin", FILE_READ));
+    };
+    load(sizeof(blob));
+    need(portraits.valid && portraits.name(7)[0]=='A' && !portraits.pixel(7,255));
+    load(sizeof(blob)-1);
+    need(!portraits.valid);
+    blob[667] ^= 1;
+    load(sizeof(blob));
+    check(!portraits.valid && SimSd::writeAttempts==writes,
+          "Portrait reader accepts complete data, rejects short reads and CRC errors without writes");
+  }
   extern bool playerOpen;
   extern uint8_t playerPage;
   playerOpen = true;

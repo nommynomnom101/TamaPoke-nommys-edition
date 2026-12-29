@@ -73,7 +73,9 @@ def candidate(build, mode, revision, output, tide=None):
     files["docs/screens/farm-ready.png"] = (ROOT / "docs/screens/farm-ready.png").read_bytes()
     if tide:
         files["docs/TIDE.md"] = (ROOT / "docs/TIDE.md").read_bytes()
-        if tide == 2:
+        if tide == 3:
+            files["docs/TIDE3.md"] = (ROOT / "docs/TIDE3.md").read_bytes()
+        if tide >= 2:
             files["docs/TIDE2.md"] = (ROOT / "docs/TIDE2.md").read_bytes()
     files["flash_args"] = (build / "flash_args").read_bytes()
     files["README.txt"] = (
@@ -83,7 +85,7 @@ def candidate(build, mode, revision, output, tide=None):
         "For an existing game use the paired application-only procedure in the source checkout.\n"
         "Keep a verified matching pre-Farm flash and card pair. RC5 cannot read Farm saves.\n"
         "See docs/FARM.md for controls, save compatibility and validation limits.\n"
-        + ("Read docs/TIDE2.md for this battle revision and application-only precautions.\n" if tide==2 else "")).encode()
+        + ("Read docs/TIDE2.md for this battle revision and application-only precautions.\n" if tide==2 else "See docs/TIDE3.md for menu and update notes.\n" if tide==3 else "")).encode()
     files["SHA256SUMS.txt"] = "".join(f"{sha(data)}  {name}\n" for name, data in files.items()).encode()
     folder = output / version
     folder.mkdir(parents=True, exist_ok=False)
@@ -105,7 +107,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("hybrid", "personal", "output"):
         parser.add_argument("--" + flag, type=Path, required=True)
-    parser.add_argument("--tide", nargs="?", const=1, type=int, choices=(1, 2), help="Tide generation (default 1 when supplied)")
+    parser.add_argument("--tide", nargs="?", const=1, type=int, choices=(1, 2, 3), help="Tide generation (default 1 when supplied)")
     args = parser.parse_args()
     require(not git("status", "--porcelain"), "Commit and verify the candidate first")
     revision = git("rev-parse", "HEAD")
