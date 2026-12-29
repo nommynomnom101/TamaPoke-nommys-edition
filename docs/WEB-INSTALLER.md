@@ -77,3 +77,9 @@ separate layout, migration, recovery and paired restore tests.
 ## Add sprites after boot
 
 Use the separate **Install Pokémon sprites** section in normal gameplay mode with a writable FAT32 card. USB artwork installation requires rc.2 or later. Select the port and region, install, then disconnect and restart. The firmware pauses gameplay during transfer, stages one file at a time in `/mons`, verifies it, and merges thumbnails across regions. Resume after an interruption by reconnecting and selecting the region again. Manual ZIPs can be used with rc.1 without flashing. Hardware acceptance of rc.2 remains pending. [Regional coverage, artist credits and troubleshooting](ASSETS.md)
+
+## Maintaining the Standard update list
+
+Before changing the pinned release, review the prior Standard checkpoint schema, NVS namespaces, card ownership and transfer journal, bootloader, partitions and OTA state against the new firmware. If compatible, add the outgoing pinned application length and exact SHA-256 from its verified release asset to the released list in installer/update.mjs. Remove entries that no longer meet those checks. Never admit a build from its version string alone. The current application is compared directly against the verified download. Keep Personal and unverified builds excluded.
+
+Run the browser protocol suite with the previous release bytes, current Personal rejection fixture and a simulated interrupted write. Verify that only app0 sectors change. Keep the source commit and SHA-256 in installer/standard.json, the packager version and the workflow release tag consistent. Publish the reviewed application before advancing public main, then verify the live manifest, served bytes and both live browser jobs.
